@@ -1,0 +1,43 @@
+Act as a Principal FinTech & Legal-Tech Product Designer and Senior Frontend Architect. 
+
+Refactor the UI, visual theme, color system, typography, and layout of **VakeelVoice** (an autonomous Indian consumer refund negotiator & RBI chargeback escalation platform) into a **Desktop Window Workstation** and add an impactful **Cover / Landing View** before entering the workspace.
+
+### STRICT NON-NEGOTIABLE CONSTRAINTS:
+1. **ZERO Logic Changes:** Keep 100% of existing state variables, React hooks, Gemini API calls, audio/TTS logic, PDF generation/parsing, and stage transition logic completely intact. Do NOT alter function signatures, data models, or event handlers.
+2. **NO Fake or Mock Data:** Never introduce placeholder rows, hardcoded sample numbers, or dummy state. Every metric, badge, status, transcript, and document preview must bind strictly to existing live state in the repository.
+3. **Remove Reasoning Logs Panel:** Completely remove the right-hand "Live Gemini Reasoning Logs" sidebar and its telemetry UI from the layout so the main workspace reclaims the full desktop width.
+
+---
+
+### 1. VISUAL THEME & COLOR PALETTE (Indian FinTech & Legal Authority):
+Upgrade the current flat yellow/white UI into a high-trust, authoritative **Legal-FinTech Palette** using CSS custom properties (`:root`) and existing Tailwind utilities:
+- **App Canvas & Window Shell:** Deep Slate-Navy frame (`#0F172A`) surrounding a crisp, high-contrast alabaster desktop window (`#F8FAFC`) with subtle `1px solid #E2E8F0` hairline borders.
+- **Primary Brand Accent:** Sovereign Indigo / Deep Legal Navy (`#1E293B` / `#0F172A`) for primary headers, active navigation rails, and authoritative legal actions, paired with **Refined Legal Brass / Amber (`#D97706` / `#B45309`)** for high-priority CTAs and active stage indicators.
+- **Semantic Status Tokens:**
+  - Verified / Completed / Refund Secured: Deep Emerald (`#059669` text on `#ECFDF5` surface with `#A7F3D0` border).
+  - SLA Breach / Missing Credit / RBI Penalty Alert: Crimson (`#DC2626` text on `#FEF2F2` surface with `#FECACA` border).
+  - Legal Document & Telemetry Monospace: Use clean tabular numerals (`font-variant-numeric: tabular-nums`) and crisp monospace (`JetBrains Mono` / `monospace`) for UTRs, Order IDs, Ticket IDs, INR amounts (`₹`), and RBI circular codes.
+
+---
+
+### 2. IMPACTFUL COVER PAGE (Pre-Workspace Entry View):
+Create a clean, toggleable entry state (`showWorkspace` boolean defaulting to `false`, with `"New Dispute"` or `"Launch Dispute Workstation"` entering the app, and clicking the VakeelVoice logo returning to the cover):
+- **Hero Section:** Authoritative headline positioning VakeelVoice as India's Autonomous Consumer Refund & RBI Ombudsman Escalation Engine, citing **RBI TAT & ₹100/Day Compensation Mandate**, **Consumer Protection (E-Commerce) Rules, 2020**, and **NPCI & RB-IOS 2021**.
+- **Interactive 4-Stage Pipeline Preview:** Visual architectural breakdown of the 4 live stages (1. Multimodal Invoice Forensics → 2. Autonomous Support Call Arena → 3. Forensic Bank Statement Audit → 4. RBI Ombudsman & Chargeback Filing) with a prominent **"Start Live Dispute Case →"** CTA button that opens the Desktop Window Workstation.
+- **Zero Fake Metrics:** Do not invent fake user counts or fake recovered crore stats on the cover page—ground all badges strictly in the real statutory frameworks and capabilities already present in the codebase.
+
+---
+
+### 3. DESKTOP WINDOW WORKSTATION ARCHITECTURE:
+Transform the post-cover application into a true **`100dvh` Desktop Application Window** with zero horizontal overflow:
+- **Window Titlebar (`header`):** Compact desktop top bar featuring the VakeelVoice emblem, statutory compliance pills (`RBI TAT & ₹100/Day Mandate`, `NPCI & RB-IOS 2021`), active language selector (`EN`, `हिन्दी`, `मराठी`, `தமிழ்`), and `+ New Dispute` button.
+- **Docked 4-Stage Stepper Bar:** Full-width horizontal pipeline rail (`grid-template-columns: repeat(4, minmax(0, 1fr))`) showing real-time stage completion states (`Completed`, `Active`, `Locked/Ready`).
+- **Fluid Multi-Pane Split Grids (`minmax`, `fr`, `clamp()`):**
+  - Use fluid CSS Grid (`grid-template-columns: minmax(340px, 0.95fr) minmax(460px, 1.35fr)`) and `clamp()` fluid typography so every stage fills wide desktop viewports cleanly without awkward vertical scrolling:
+  - **Stage 1 (Invoice Extractor):** Left pane = Dispute Context input + Invoice Upload & Sample PDF triggers; Right pane = Verified Dispute Dossier grid + Applicable Indian Consumer & RBI Regulatory Framework cards.
+  - **Stage 2 (Voice & Chat Support Arena):** Left pane = Live Call Arena controls, real-time Ticket/Refund/SLA telemetry strip, live dialogue transcript, and roleplay prompt bar; Right pane = Statutory Nodal Officer Confirmation Email preview & dispatch controls.
+  - **Stage 3 (Statement Audit):** Left pane = Bank/UPI Statement PDF upload/test triggers + SLA Breach status banner & penalty breakdown; Right pane = Discrepancy Summary + Relevant Statement Entries audit table.
+  - **Stage 4 (Chargeback & RBI Ombudsman):** Left pane = Verified case pills (`UTR`, `Ticket ID`, `Nodal Proof`, `Penalty`), Filing Type switcher (`Bank Chargeback` vs. `RBI Ombudsman`), & PDF download triggers; Right pane = Crisp, elevated legal document paper sheet (`max-width: 72ch`) with clean print-grade typography.
+- **Responsive Safeguards:** Collapse split panes cleanly to a single column below `1024px` using media/container queries.
+
+Deliver the complete, clean, production-ready code directly matching the existing file structure in this repository.
