@@ -149,6 +149,7 @@ export function Stage2Negotiator({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const autoAbortRef = useRef<boolean>(false);
+  const fetchAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const win = window as unknown as {
@@ -160,6 +161,9 @@ export function Stage2Negotiator({
     }
     return () => {
       autoAbortRef.current = true;
+    fetchAbortRef.current?.abort();
+    setIsCallingGemini(false);
+    setGlobalBusy(false);
       recognitionRef.current?.stop();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -382,7 +386,11 @@ playDtmfTone("2");
 setIsCallingGemini(true);
 setGlobalBusy(true);
 try {
-const res = await fetch("/api/negotiate", {
+fetchAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      fetchAbortRef.current = ctrl;
+      const res = await fetch("/api/negotiate", {
+        signal: ctrl.signal,
 method: "POST",
 headers: { "Content-Type": "application/json" },
 body: JSON.stringify({
@@ -515,9 +523,7 @@ setAutoStepLabel("Call #3: Locking Terms & Drafting Nodal Officer Notice...");
 await draftNodalEmail(runningTerms, runningTranscript);
 }
 } catch (err) {
-setErrorMsg(
-err instanceof Error ? err.message : "Autonomous call interrupted."
-);
+if (!(err instanceof Error && err.name === "AbortError")) { setErrorMsg(err instanceof Error ? err.message : "Autonomous call interrupted."); }
 } finally {
 setIsAutoRunning(false);
 setAutoStepLabel("");
@@ -525,6 +531,9 @@ setAutoStepLabel("");
 };
 const stopAutonomousCall = () => {
 autoAbortRef.current = true;
+    fetchAbortRef.current?.abort();
+    setIsCallingGemini(false);
+    setGlobalBusy(false);
 setIsAutoRunning(false);
 setAutoStepLabel("");
 setActiveSpeaker(null);
@@ -628,7 +637,7 @@ return React.createElement(
 { className: "vv-workstation-split stage-2-split" },
 React.createElement(
 "div",
-{ className: "rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" },
+{ className: "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" },
 React.createElement(
 "div",
 { className: "flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5" },
@@ -797,7 +806,7 @@ realCallStatus
 ),
 React.createElement(
 "div",
-{ className: "mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" },
+{ className: "mt-5 grid grid-cols-2 grid-cols-2 grid-cols-2 gap-3 grid-cols-2" },
 React.createElement(
 "div",
 { className: "rounded-xl border border-slate-200 bg-amber-50/50 p-3" },
@@ -1011,7 +1020,7 @@ nodalEmail ? "Regenerate Nodal Officer Email" : "Lock Terms & Draft Nodal Email 
 nodalEmail &&
 React.createElement(
 "div",
-{ className: "rounded-2xl border border-amber-300 bg-white p-6 shadow-sm" },
+{ className: "rounded-2xl border border-amber-300 bg-white p-4 shadow-sm" },
 React.createElement(
 "div",
 { className: "flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4" },
@@ -1054,8 +1063,7 @@ React.createElement(
 className: "inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-amber-50",
 },
 React.createElement(Copy, { className: "h-3.5 w-3.5" }),
-copiedEmail ? "Copied!" : "Copy Legal Email"
-),
+copiedEmail ? "Copied!" : "Copy Legal Email"),
 React.createElement(
 "button",
 {
@@ -1076,6 +1084,15 @@ nodalEmail.body
 )
 );
 }
+
+
+
+
+
+
+
+
+
 
 
 

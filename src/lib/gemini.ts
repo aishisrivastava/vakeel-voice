@@ -3,7 +3,7 @@ import path from "node:path";
 import type { GeminiReasoningLog } from "@/types/vakeel";
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
-export const GEMINI_FALLBACK_MODEL = "gemini-flash-latest";
+export const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
 
 function buildGeminiUrl(model: string): string {
   const url = new URL("https://example.com");
@@ -95,7 +95,7 @@ async function postToGeminiEndpoint(
       "X-goog-api-key": apiKey,
     },
     body: bodyString,
-    signal: AbortSignal.timeout(120000),
+    signal: AbortSignal.timeout(150000),
   });
 
   const rawBody = await res.text();
@@ -270,5 +270,9 @@ export async function runGeminiStructured<T>(
     throw Object.assign(new Error(message), { geminiLog: log });
   }
 }
+
+
+
+
 
 

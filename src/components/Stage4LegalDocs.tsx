@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import {
@@ -95,7 +95,7 @@ export function Stage4LegalDocs({
   return (
     <div className="vv-workstation-split stage-4-split">
       {/* Escalation Trigger Card */}
-      <div className="rounded-2xl border border-rose-200 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-rose-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-800">
@@ -171,7 +171,7 @@ export function Stage4LegalDocs({
 
       {/* Document Viewer & Download Controls */}
       {legalSuite && activeDoc ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           {/* Action Bar & Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div className="flex flex-wrap gap-2">
@@ -234,7 +234,7 @@ export function Stage4LegalDocs({
           </div>
 
           {/* Crisp Legal Document Paper Preview */}
-          <div className="mt-5 rounded-xl border border-slate-700 bg-slate-50 p-6 text-slate-900 shadow-inner sm:p-8">
+          <div className="mt-5 rounded-xl border border-slate-700 bg-slate-50 p-4 text-slate-900 shadow-inner sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -336,3 +336,9 @@ export function Stage4LegalDocs({
     </div>
   );
 }
+
+
+
+
+
+

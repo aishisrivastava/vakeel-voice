@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useRef, useState } from "react";
 import {
@@ -103,7 +103,7 @@ export function Stage3Reconciliation({
 
   return (
     <div className="vv-workstation-split stage-3-split">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
@@ -124,11 +124,11 @@ export function Stage3Reconciliation({
           </div>
         </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="mt-5 grid gap-4 grid-cols-1">
           {/* Upload Dropzone */}
           <div
             onClick={() => !isLoading && fileInputRef.current?.click()}
-            className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
+            className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition ${
               isLoading
                 ? "cursor-wait border-slate-300 bg-slate-50"
                 : "border-slate-300 bg-slate-50/60 hover:border-amber-400 hover:bg-amber-50/40"
@@ -237,7 +237,7 @@ export function Stage3Reconciliation({
       {/* Reconciliation Output */}
       {reconciliation ? (
         <div
-          className={`space-y-5 rounded-2xl border p-6 shadow-xs ${
+          className={`space-y-5 rounded-2xl border p-4 shadow-xs ${
             reconciliation.refund_found
               ? "border-emerald-200 bg-white"
               : "border-rose-200 bg-white"
@@ -398,3 +398,9 @@ export function Stage3Reconciliation({
     </div>
   );
 }
+
+
+
+
+
+

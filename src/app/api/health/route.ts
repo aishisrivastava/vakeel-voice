@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { GEMINI_MODEL, getGeminiApiKey } from "@/lib/gemini";
 
 export async function GET() {
@@ -18,3 +18,4 @@ export async function GET() {
     timestamp: new Date().toISOString(),
   });
 }
+

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { generateGeminiText } from "@/lib/gemini";
 
 export const maxDuration = 30;
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       `Hello, I am calling via VakeelVoice on behalf of the customer regarding delayed refund of rupees ${amount} for order ${orderId} with ${merchant}. Please provide a grievance ticket ID and refund SLA under RBI guidelines.`;
 
     if (speechResult) {
-      const prompt = `You are VakeelVoice on a live PSTN phone call (${callSid}) with ${merchant} support regarding a ₹${amount} refund for Order ${orderId}.
+      const prompt = `You are VakeelVoice on a live PSTN phone call (${callSid}) with ${merchant} support regarding a â‚¹${amount} refund for Order ${orderId}.
 The support agent or IVR just said: "${speechResult}"
 Respond in 2 concise spoken sentences (no markdown). Cite RBI TAT / Consumer Protection E-Commerce Rules 2020 if they stall, and ask for Ticket ID and SLA days.`;
       const generated = await generateGeminiText(prompt, 0.3);
@@ -74,3 +74,4 @@ export async function GET(request: Request) {
     webhookExample: `${url.origin}/api/twilio/voice?merchant=AeroIndia&amount=14500&orderId=ORD-99421`,
   });
 }
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useRef, useState } from "react";
 import {
@@ -54,11 +54,28 @@ export function Stage1Invoice({
         method: "POST",
         body: formData,
       });
-      const json = await res.json();
+      let json: {
+        extraction?: InvoiceExtraction;
+        log?: GeminiReasoningLog;
+        error?: string;
+      };
+
+      try {
+        json = await res.json();
+      } catch {
+        throw new Error(
+          `Invoice extraction failed with HTTP ${res.status}.`
+        );
+      }
 
       if (!res.ok) {
         if (json.log) onErrorLog(json.log);
-        throw new Error(json.error || "Invoice extraction failed.");
+        setErrorMsg(json.error || `Invoice extraction failed (HTTP ${res.status}).`);
+        return;
+      }
+
+      if (!json.extraction || !json.log) {
+        throw new Error("Invoice extraction returned an incomplete response.");
       }
 
       onExtracted(json.extraction, json.log);
@@ -95,7 +112,7 @@ export function Stage1Invoice({
   return (
     <div className="vv-workstation-split stage-1-split">
       {/* Upload & Sample Generator Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
@@ -126,10 +143,10 @@ export function Stage1Invoice({
         </div>
 
         {/* Dropzone & Sample Actions */}
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="mt-5 grid gap-4 grid-cols-1">
           <div
             onClick={() => !isLoading && fileInputRef.current?.click()}
-            className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
+            className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition ${
               isLoading
                 ? "cursor-wait border-slate-300 bg-slate-50"
                 : "border-slate-300 bg-slate-50/60 hover:border-amber-400 hover:bg-amber-50/40"
@@ -212,7 +229,7 @@ export function Stage1Invoice({
 
       {/* Extraction Output */}
       {extraction ? (
-        <div className="space-y-5 rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs">
+        <div className="space-y-5 rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-5 w-5 text-emerald-700" />
@@ -328,7 +345,7 @@ export function Stage1Invoice({
                 Applicable Indian Consumer & RBI Regulatory Framework
               </h4>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 grid-cols-1">
               {extraction.applicableGuidelines.map((rule, idx) => (
                 <div
                   key={`${rule.code}-${idx}`}
@@ -357,3 +374,9 @@ export function Stage1Invoice({
     </div>
   );
 }
+
+
+
+
+
+
