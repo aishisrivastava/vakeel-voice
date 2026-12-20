@@ -12,8 +12,6 @@ import {
   Mic,
   MicOff,
   PhoneCall,
-  PhoneForwarded,
-  PhoneIncoming,
   Play,
   Scale,
   Send,
@@ -362,13 +360,11 @@ export function Stage2Negotiator({
   const [selectedScenarioId, setSelectedScenarioId] = useState<DisputeScenarioId>(
     () => detectInitialScenarioId(extraction)
   );
-  const [showTwilioInfo, setShowTwilioInfo] = useState(false);
   const [showIvrKeypad, setShowIvrKeypad] = useState(true);
-  const [realPhone, setRealPhone] = useState(() => userPhone || "");
-  const [isDialingRealPhone, setIsDialingRealPhone] = useState(false);
-  const [realCallStatus, setRealCallStatus] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isReadingSummary, setIsReadingSummary] = useState(false);
+  const [summaryReadStatus, setSummaryReadStatus] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -417,6 +413,96 @@ export function Stage2Negotiator({
     }
     setIsSpeaking(false);
     setActiveSpeaker(null);
+    setIsReadingSummary(false);
+  };
+
+  const handleToggleReadSummary = async () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setSummaryReadStatus("Speech synthesis is unavailable in this browser.");
+      return;
+    }
+
+    if (isReadingSummary) {
+      window.speechSynthesis.cancel();
+      setIsReadingSummary(false);
+      setSummaryReadStatus(null);
+      return;
+    }
+
+    stopAllAudio();
+    setSummaryReadStatus(null);
+
+    const amt = (
+      terms.confirmedRefundAmountInr ?? extraction.disputedAmountInr
+    ).toLocaleString("en-IN");
+    const ticket = terms.ticketId || "pending confirmation";
+    const sla = terms.slaDays ?? 5;
+    const summaryByLang: Record<LangCode, string> = {
+      en: `Do not worry. VakeelVoice is handling your rupees ${amt} refund with ${extraction.merchantName} under RBI Senior Citizen Priority rules. Your reference ticket is ${ticket}, and your bank refund is expected within ${sla} working days.`,
+      hi: `चिंता न करें। VakeelVoice आपके ₹${amt} के रिफंड के लिए ${extraction.merchantName} से RBI वरिष्ठ नागरिक प्राथमिकता नियम के तहत बात कर रहा है। आपका टिकट नंबर ${ticket} है और ${sla} कार्यदिवसों में पैसा बैंक खाते में आना तय है।`,
+      mr: `काळजी करू नका. VakeelVoice तुमच्या ₹${amt} रिफंडसाठी ${extraction.merchantName} सोबत RBI ज्येष्ठ नागरिक प्राधान्य नियमांनुसार पाठपुरावा करत आहे. तुमचा तिकीट क्रमांक ${ticket} असून ${sla} कामकाजाच्या दिवसांत पैसे जमा होतील.`,
+      ta: `கவலைப்பட வேண்டாம். உங்கள் ₹${amt} ரீஃபண்டிற்காக ${extraction.merchantName} நிறுவனத்துடன் RBI மூத்த குடிமக்கள் முன்னுரிமை விதியின் கீழ் VakeelVoice பேசுகிறது. உங்கள் டிக்கெட் எண் ${ticket}; ${sla} வேலை நாட்களில் பணம் திரும்ப வரும்.`,
+    };
+
+    const textToRead = summaryByLang[language] || summaryByLang.en;
+    const targetLocale = BCP47_LOCALE[language] || "en-IN";
+    const targetLower = targetLocale.toLowerCase();
+
+    try {
+      const voices = await getLoadedVoices();
+      const exactMatch = voices.find(
+        (v) =>
+          v.lang.toLowerCase() === targetLower ||
+          v.lang.toLowerCase().includes(targetLower)
+      );
+      const prefixMatch = voices.find((v) =>
+        v.lang.toLowerCase().startsWith(language)
+      );
+      const devanagariFallback =
+        language === "mr"
+          ? voices.find((v) => v.lang.toLowerCase().startsWith("hi"))
+          : undefined;
+      const indianEnglishFallback = voices.find((v) =>
+        v.lang.toLowerCase().includes("en-in")
+      );
+      const chosenVoice =
+        exactMatch ||
+        prefixMatch ||
+        devanagariFallback ||
+        indianEnglishFallback ||
+        voices[0];
+
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume();
+
+      const utterance = new SpeechSynthesisUtterance(textToRead);
+      utterance.lang = chosenVoice?.lang || targetLocale;
+      if (chosenVoice) utterance.voice = chosenVoice;
+      utterance.rate = 0.88;
+      utterance.pitch = 0.98;
+
+      utterance.onstart = () => {
+        setIsReadingSummary(true);
+        setSummaryReadStatus(null);
+      };
+      utterance.onend = () => {
+        setIsReadingSummary(false);
+      };
+      utterance.onerror = (ev) => {
+        setIsReadingSummary(false);
+        if (ev.error !== "interrupted" && ev.error !== "canceled") {
+          setSummaryReadStatus(
+            "Unable to play voice summary right now. Please check device audio."
+          );
+        }
+      };
+
+      setIsReadingSummary(true);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setIsReadingSummary(false);
+      setSummaryReadStatus("Speech synthesis could not be started on this device.");
+    }
   };
 
   useEffect(() => {
@@ -1275,45 +1361,6 @@ export function Stage2Negotiator({
     recognition.start();
   };
 
-  const triggerRealPhoneCall = async () => {
-    if (!realPhone.trim() || isDialingRealPhone) return;
-    setIsDialingRealPhone(true);
-    setErrorMsg(null);
-    setRealCallStatus(null);
-    const ex = extraction as unknown as Record<string, string>;
-    try {
-      const res = await fetch("/api/call-merchant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          toPhone: realPhone.trim(),
-          merchantName: extraction.merchantName,
-          orderId: ex.orderId || ex.invoiceId || "",
-          disputedAmountInr: extraction.disputedAmountInr,
-          callbackBaseUrl:
-            typeof window !== "undefined" ? window.location.origin : "",
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Failed to place outbound PSTN call.");
-      }
-      if (json.simulated) {
-        setRealCallStatus(json.message);
-      } else {
-        setRealCallStatus(
-          `LIVE PSTN CALL RINGING ${json.to} (Call SID: ${json.callSid})`
-        );
-      }
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Failed to dial real phone."
-      );
-    } finally {
-      setIsDialingRealPhone(false);
-    }
-  };
-
   const rawFormattedEmailBody = formatLineBreaks(nodalEmail?.body);
   const formattedEmailBody = userPhone.trim()
     ? rawFormattedEmailBody.replace(
@@ -1659,54 +1706,7 @@ export function Stage2Negotiator({
                 </>
               )}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setShowTwilioInfo((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50"
-            >
-              <PhoneIncoming className="h-3.5 w-3.5 text-amber-600" />
-              {t(language, "s2PstnDialer")}
-            </button>
           </div>
-
-          {showTwilioInfo ? (
-            <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-white p-3 text-xs text-slate-700">
-              <div className="flex items-center justify-between">
-                <p className="font-bold text-slate-900">
-                  {t(language, "s2DialerTitle")}
-                </p>
-                <span className="font-mono text-[10px] text-amber-800">
-                  Encrypted Voice Bridge
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="tel"
-                  value={realPhone}
-                  onChange={(e) => setRealPhone(e.target.value)}
-                  placeholder={t(language, "s2DialerPlaceholder")}
-                  className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
-                />
-                <button
-                  type="button"
-                  onClick={() => void triggerRealPhoneCall()}
-                  disabled={isDialingRealPhone || !realPhone.trim()}
-                  className="vv-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs disabled:opacity-50"
-                >
-                  <PhoneForwarded className="h-3.5 w-3.5" />
-                  {isDialingRealPhone
-                    ? t(language, "s2Dialing")
-                    : t(language, "s2DialBtn")}
-                </button>
-              </div>
-              {realCallStatus ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-medium text-amber-900">
-                  {realCallStatus}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </div>
 
         {/* 1b. Collapsible IVR Keypad & Dispute Scenario Accordion (Collapsed Once Call Starts) */}
@@ -1994,24 +1994,28 @@ export function Stage2Negotiator({
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  const amt = (terms.confirmedRefundAmountInr ?? extraction.disputedAmountInr).toLocaleString("en-IN");
-                  const ticket = terms.ticketId || "pending confirmation";
-                  const sla = terms.slaDays ?? 5;
-                  const summaryByLang: Record<LangCode, string> = {
-                    en: `Do not worry—VakeelVoice is handling your ₹${amt} refund with ${extraction.merchantName} under RBI Senior Citizen Priority rules. Your reference ticket is ${ticket}, and your bank refund is expected within ${sla} working days.`,
-                    hi: `चिंता न करें—VakeelVoice आपके ₹${amt} के रिफंड के लिए ${extraction.merchantName} से RBI वरिष्ठ नागरिक प्राथमिकता नियम के तहत बात कर रहा है। आपका टिकट नंबर ${ticket} है और ${sla} कार्यदिवसों में पैसा बैंक खाते में आना तय है।`,
-                    mr: `काळजी करू नका—VakeelVoice तुमच्या ₹${amt} रिफंडसाठी ${extraction.merchantName} सोबत RBI ज्येष्ठ नागरिक प्राधान्य नियमांनुसार पाठपुरावा करत आहे. तुमचा तिकीट क्रमांक ${ticket} असून ${sla} कामकाजाच्या दिवसांत पैसे जमा होतील.`,
-                    ta: `கவலைப்பட வேண்டாம்—உங்கள் ₹${amt} ரீஃபண்டிற்காக ${extraction.merchantName} நிறுவனத்துடன் RBI மூத்த குடிமக்கள் முன்னுரிமை விதியின் கீழ் VakeelVoice பேசுகிறது. உங்கள் டிக்கெட் எண் ${ticket}; ${sla} வேலை நாட்களில் பணம் திரும்ப வரும்.`,
-                  };
-                  void speakTextAsync(summaryByLang[language] || summaryByLang.en, "VAKEEL_AI");
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                onClick={() => void handleToggleReadSummary()}
+                className={
+                  isReadingSummary
+                    ? "inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-100"
+                    : "inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                }
               >
-                <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
-                {t(language, "s2PlainSummarySpeak")}
+                {isReadingSummary ? (
+                  <VolumeX className="h-3.5 w-3.5 text-rose-700" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
+                )}
+                {isReadingSummary
+                  ? t(language, "s2PlainSummaryStop")
+                  : t(language, "s2PlainSummarySpeak")}
               </button>
             </div>
+            {summaryReadStatus ? (
+              <p className="text-[11px] font-semibold text-amber-800">
+                {summaryReadStatus}
+              </p>
+            ) : null}
             <p className="text-sm font-medium leading-relaxed text-slate-800">
               {language === "hi"
                 ? `चिंता न करें—VakeelVoice आपके ₹${(terms.confirmedRefundAmountInr ?? extraction.disputedAmountInr).toLocaleString("en-IN")} के रिफंड के लिए ${extraction.merchantName} से RBI वरिष्ठ नागरिक प्राथमिकता के तहत बात कर रहा है। आपका टिकट नंबर ${terms.ticketId || "दर्ज किया जा रहा है"} है और ${terms.slaDays ?? 5} कार्यदिवसों में पैसा मूल खाते में वापस आना चाहिए।`

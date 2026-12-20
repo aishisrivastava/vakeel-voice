@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ai = new GoogleGenAI({ apiKey: getGeminiApiKey() });
-    const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview"];
+    const models = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-3.5-flash-lite"];
     const deadline = Date.now() + 7800;
     let response: any;
     let lastErr: any;

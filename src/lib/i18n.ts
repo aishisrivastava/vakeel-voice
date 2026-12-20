@@ -236,6 +236,7 @@ export const TRANSLATIONS: Record<SupportedLang, Record<string, string>> = {
     shareFamilyCopied: "Copied for Family!",
     s2PlainSummaryTitle: "Plain-Language Summary for You",
     s2PlainSummarySpeak: "Read Aloud Calmly",
+    s2PlainSummaryStop: "Stop Reading",
 
     // Complete Real-Time Localization Keys (Stages 1-4, Header, Cover, Vision)
     s1UploadTab: "Upload Receipt / PDF",
@@ -592,6 +593,7 @@ export const TRANSLATIONS: Record<SupportedLang, Record<string, string>> = {
     shareFamilyCopied: "परिवार के लिए कॉपी हुआ!",
     s2PlainSummaryTitle: "आपके लिए सरल भाषा में सारांश",
     s2PlainSummarySpeak: "धीरे और स्पष्ट सुनें",
+    s2PlainSummaryStop: "पढ़ना रोकें",
 
     // Complete Real-Time Localization Keys (Hindi)
     s1UploadTab: "बिल / PDF अपलोड करें",
@@ -948,6 +950,7 @@ export const TRANSLATIONS: Record<SupportedLang, Record<string, string>> = {
     shareFamilyCopied: "कुटुंबासाठी कॉपी केले!",
     s2PlainSummaryTitle: "तुमच्यासाठी सोप्या भाषेत सारांश",
     s2PlainSummarySpeak: "शांतपणे ऐका",
+    s2PlainSummaryStop: "वाचन थांबवा",
 
     // Complete Real-Time Localization Keys (Marathi)
     s1UploadTab: "पावती / PDF अपलोड करा",
@@ -1304,6 +1307,7 @@ export const TRANSLATIONS: Record<SupportedLang, Record<string, string>> = {
     shareFamilyCopied: "குடும்பத்திற்காக நகலெடுக்கப்பட்டது!",
     s2PlainSummaryTitle: "உங்களுக்கான எளிய சுருக்கம்",
     s2PlainSummarySpeak: "மெதுவாக வாசிக்கவும்",
+    s2PlainSummaryStop: "வாசிப்பை நிறுத்து",
 
     // Complete Real-Time Localization Keys (Tamil)
     s1UploadTab: "ரசீது / PDF பதிவேற்றுக",

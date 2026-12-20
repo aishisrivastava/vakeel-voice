@@ -736,33 +736,33 @@ export default function VakeelVoiceDashboard() {
       // Executive Top Bar
       React.createElement(
         "header",
-        { className: "shrink-0 border-b border-amber-200/80 bg-white/90 px-5 py-4 sm:px-7 sm:py-5 backdrop-blur-sm" },
+        { className: "shrink-0 border-b border-amber-200/80 bg-white/90 px-3.5 py-3 sm:px-7 sm:py-5 backdrop-blur-sm" },
         React.createElement(
           "div",
           {
             className: isMobile
-              ? "flex flex-wrap items-center justify-between gap-3"
-              : "flex items-center justify-between gap-4",
+              ? "flex flex-wrap items-center justify-between gap-2.5"
+              : "flex flex-wrap items-center justify-between gap-3 sm:gap-4",
           },
           React.createElement(
             "div",
-            { className: "flex shrink-0 items-center gap-3" },
+            { className: "flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3" },
             React.createElement(
               "div",
-              { className: "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-sm" },
-              React.createElement(Scale, { className: "h-6 w-6 stroke-[2.4]" })
+              { className: "flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-sm" },
+              React.createElement(Scale, { className: "h-5 w-5 sm:h-6 sm:w-6 stroke-[2.4]" })
             ),
             React.createElement(
               "div",
-              { className: "leading-none" },
-              React.createElement("div", { className: "text-xl sm:text-2xl font-black leading-none tracking-tight text-slate-950" }, "VakeelVoice"),
-              React.createElement("div", { className: "mt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800" }, t(language, "brandTagline"))
+              { className: "min-w-0 leading-none" },
+              React.createElement("div", { className: "text-lg sm:text-2xl font-black leading-none tracking-tight text-slate-950" }, "VakeelVoice"),
+              React.createElement("div", { className: "mt-1 truncate font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-800" }, t(language, "brandTagline"))
             )
           ),
           React.createElement(
             "div",
-            { className: "flex shrink-0 items-center gap-1 rounded-2xl border border-amber-200 bg-amber-50/70 p-1.5" },
-            React.createElement(Globe, { className: "ml-1.5 mr-0.5 h-4 w-4 shrink-0 text-amber-700" }),
+            { className: "flex max-w-full flex-wrap items-center gap-0.5 sm:gap-1 rounded-2xl border border-amber-200 bg-amber-50/70 p-1 sm:p-1.5" },
+            React.createElement(Globe, { className: "ml-1 mr-0.5 h-3.5 w-3.5 sm:ml-1.5 sm:h-4 sm:w-4 shrink-0 text-amber-700" }),
             LANG_OPTIONS.map((opt) =>
               React.createElement(
                 "button",
@@ -772,8 +772,8 @@ export default function VakeelVoiceDashboard() {
                   onClick: () => handleLanguageChange(opt.code),
                   className:
                     language === opt.code
-                      ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
-                      : "rounded-xl px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-950",
+                      ? "rounded-xl bg-amber-400 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
+                      : "rounded-xl px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-950",
                 },
                 opt.native
               )
@@ -785,10 +785,10 @@ export default function VakeelVoiceDashboard() {
       // Main Visual-First Scroll Container
       React.createElement(
         "main",
-        { className: "flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7" },
+        { className: "flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-6 sm:py-7" },
         React.createElement(
           "div",
-          { className: "mx-auto max-w-6xl space-y-6" },
+          { className: "mx-auto w-full min-w-0 max-w-6xl space-y-6" },
           // Asymmetric 2-Column Hero Grid (Vertical Stack in Mobile Mode)
           React.createElement(
             "div",
@@ -801,11 +801,11 @@ export default function VakeelVoiceDashboard() {
             // LEFT HERO COLUMN
             React.createElement(
               "div",
-              { className: isMobile ? "space-y-4" : "space-y-4 lg:col-span-6" },
+              { className: isMobile ? "min-w-0 space-y-4" : "min-w-0 space-y-4 lg:col-span-6" },
               // Gemini Badge
               React.createElement(
                 "div",
-                { className: "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold tracking-wide whitespace-nowrap bg-amber-100/90 border border-amber-300 text-amber-950 shadow-2xs" },
+                { className: "inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-extrabold tracking-wide break-words bg-amber-100/90 border border-amber-300 text-amber-950 shadow-2xs" },
                 React.createElement(Sparkles, { className: "h-3.5 w-3.5 shrink-0 text-amber-600" }),
                 t(language, "coverTopBadge")
               ),
@@ -814,8 +814,8 @@ export default function VakeelVoiceDashboard() {
                 "h1",
                 {
                   className: isMobile
-                    ? "text-4xl font-black leading-[1.08] tracking-tight text-slate-950"
-                    : "text-4xl sm:text-5xl lg:text-[3.4rem] font-black leading-[1.08] tracking-tight text-slate-950",
+                    ? "text-[clamp(1.85rem,7.8vw,2.35rem)] font-black leading-[1.08] tracking-tight text-slate-950 break-words"
+                    : "text-[clamp(1.85rem,7.8vw,2.35rem)] sm:text-5xl lg:text-[3.4rem] font-black leading-[1.08] tracking-tight text-slate-950 break-words",
                 },
                 t(language, "coverHeroLine1"),
                 React.createElement(
@@ -827,7 +827,7 @@ export default function VakeelVoiceDashboard() {
               // 4 Interactive Dispute Category Segmented Pill Bar
               React.createElement(
                 "div",
-                { className: "grid grid-cols-2 md:grid-cols-4 gap-2 rounded-2xl border border-amber-200/80 bg-[#FFFDF7] p-2 w-full" },
+                { className: "grid grid-cols-2 md:grid-cols-4 gap-2 rounded-2xl border border-amber-200/80 bg-[#FFFDF7] p-1.5 sm:p-2 w-full min-w-0" },
                 rails.map((r) => {
                   const Icon = r.icon;
                   const active = selectedRail === r.id;
@@ -842,7 +842,7 @@ export default function VakeelVoiceDashboard() {
                         setPreviewDelay(r.delay);
                       },
                       className:
-                        "w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all min-w-0 " +
+                        "w-full flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 text-xs font-bold transition-all min-w-0 " +
                         (active
                           ? "bg-amber-400 text-slate-950 shadow-xs border border-amber-500/40"
                           : "bg-white text-slate-700 border border-amber-100 hover:border-amber-300 hover:text-slate-950"),
@@ -861,32 +861,36 @@ export default function VakeelVoiceDashboard() {
             // RIGHT HERO COLUMN: Interactive Visual Telemetry & Live Voice Preview Card
             React.createElement(
               "div",
-              { className: isMobile ? "" : "lg:col-span-6" },
+              { className: isMobile ? "min-w-0 w-full" : "min-w-0 w-full lg:col-span-6" },
               React.createElement(
                 "div",
-                { className: isMobile ? "rounded-3xl border-2 border-amber-300 bg-white p-4 shadow-xl space-y-4" : "rounded-3xl border-2 border-amber-300 bg-white p-5 sm:p-6 shadow-xl space-y-5" },
+                { className: isMobile ? "w-full max-w-full overflow-hidden rounded-3xl border-2 border-amber-300 bg-white p-3.5 shadow-xl space-y-4" : "w-full max-w-full overflow-hidden rounded-3xl border-2 border-amber-300 bg-white p-3.5 sm:p-6 shadow-xl space-y-4 sm:space-y-5" },
                 // 1. Live Gemini Voice Preview Strip
                 React.createElement(
                   "div",
-                  { className: "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-3" },
+                  { className: "flex min-w-0 w-full flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 sm:px-3.5 sm:py-3" },
                   React.createElement(
                     "button",
                     {
                       type: "button",
                       onClick: handleVoicePreview,
                       className:
-                        "inline-flex items-center gap-2 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-2xs transition hover:bg-amber-300",
+                        "inline-flex max-w-full items-center gap-2 rounded-xl bg-amber-400 px-3 py-2 sm:px-3.5 text-xs font-extrabold text-slate-950 shadow-2xs transition hover:bg-amber-300",
                     },
                     isPreviewSpeaking
-                      ? React.createElement(Square, { className: "h-3.5 w-3.5 fill-current" })
-                      : React.createElement(Play, { className: "h-3.5 w-3.5 fill-current" }),
-                    isPreviewSpeaking
-                      ? t(language, "stopPreviewBtn")
-                      : t(language, "hearGeminiBtn")
+                      ? React.createElement(Square, { className: "h-3.5 w-3.5 shrink-0 fill-current" })
+                      : React.createElement(Play, { className: "h-3.5 w-3.5 shrink-0 fill-current" }),
+                    React.createElement(
+                      "span",
+                      { className: "truncate" },
+                      isPreviewSpeaking
+                        ? t(language, "stopPreviewBtn")
+                        : t(language, "hearGeminiBtn")
+                    )
                   ),
                   React.createElement(
                     "div",
-                    { className: "flex items-center gap-1" },
+                    { className: "flex max-w-full items-center gap-1 overflow-hidden" },
                     eqHeights.map((h, i) =>
                       React.createElement("span", {
                         key: i,
@@ -935,12 +939,12 @@ export default function VakeelVoiceDashboard() {
                     { className: isMobile ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2" },
                     React.createElement(
                       "div",
-                      { className: "rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
+                      { className: "min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
                       React.createElement(
                         "div",
-                        { className: "flex items-center justify-between text-[11px] font-bold text-slate-700" },
-                        React.createElement("span", null, t(language, "simRefundAmount")),
-                        React.createElement("span", { className: "font-mono text-slate-950" }, `₹${previewAmount.toLocaleString("en-IN")}`)
+                        { className: "flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700" },
+                        React.createElement("span", { className: "truncate" }, t(language, "simRefundAmount")),
+                        React.createElement("span", { className: "shrink-0 font-mono text-slate-950" }, `₹${previewAmount.toLocaleString("en-IN")}`)
                       ),
                       React.createElement("input", {
                         type: "range",
@@ -955,12 +959,12 @@ export default function VakeelVoiceDashboard() {
                     ),
                     React.createElement(
                       "div",
-                      { className: "rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
+                      { className: "min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
                       React.createElement(
                         "div",
-                        { className: "flex items-center justify-between text-[11px] font-bold text-slate-700" },
-                        React.createElement("span", null, t(language, "simDelay")),
-                        React.createElement("span", { className: "font-mono text-amber-800" }, `${previewDelay} ${t(language, "simDays")}`)
+                        { className: "flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700" },
+                        React.createElement("span", { className: "truncate" }, t(language, "simDelay")),
+                        React.createElement("span", { className: "shrink-0 font-mono text-amber-800" }, `${previewDelay} ${t(language, "simDays")}`)
                       ),
                       React.createElement("input", {
                         type: "range",
@@ -992,7 +996,7 @@ export default function VakeelVoiceDashboard() {
                     ),
                     React.createElement(
                       "svg",
-                      { viewBox: "0 0 300 72", className: "h-16 w-full overflow-visible" },
+                      { viewBox: "0 0 300 72", className: "h-16 w-full overflow-hidden" },
                       React.createElement(
                         "defs",
                         null,
@@ -1018,11 +1022,11 @@ export default function VakeelVoiceDashboard() {
                   // Side-by-Side SVG Donut Ring + Speed Bar Visual
                   React.createElement(
                     "div",
-                    { className: isMobile ? "grid grid-cols-1 gap-3" : "grid grid-cols-2 gap-3" },
+                    { className: isMobile ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 sm:grid-cols-2 gap-3" },
                     // Donut Ring: Principal vs. RBI Penalty
                     React.createElement(
                       "div",
-                      { className: "flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
+                      { className: "flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
                       React.createElement(
                         "svg",
                         { viewBox: "0 0 68 68", className: "h-14 w-14 shrink-0 -rotate-90" },
@@ -1075,7 +1079,7 @@ export default function VakeelVoiceDashboard() {
                     // Speed Bar Visual: 45d Stall vs 5d Gemini
                     React.createElement(
                       "div",
-                      { className: "flex flex-col justify-center space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
+                      { className: "flex min-w-0 flex-col justify-center space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
                       React.createElement(
                         "div",
                         null,
@@ -1526,7 +1530,7 @@ export default function VakeelVoiceDashboard() {
     { className: "vv-mobile-frame bg-slate-50" },
     React.createElement(
       "header",
-      { className: "shrink-0 border-b border-slate-200 bg-white px-5 py-4 sm:px-7 sm:py-5" },
+      { className: "shrink-0 border-b border-slate-200 bg-white px-3.5 py-3 sm:px-7 sm:py-5" },
       React.createElement(
         "div",
         { className: "flex flex-wrap items-center justify-between gap-3" },
@@ -1628,8 +1632,8 @@ export default function VakeelVoiceDashboard() {
         { className: "mt-3 flex flex-wrap items-center justify-between gap-2.5" },
         React.createElement(
           "div",
-          { className: "flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5" },
-          React.createElement(Globe, { className: "ml-1.5 mr-0.5 h-4 w-4 text-slate-500" }),
+          { className: "flex max-w-full flex-wrap items-center gap-0.5 sm:gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 sm:p-1.5" },
+          React.createElement(Globe, { className: "ml-1 mr-0.5 h-3.5 w-3.5 sm:ml-1.5 sm:h-4 sm:w-4 shrink-0 text-slate-500" }),
           LANG_OPTIONS.map((opt) =>
             React.createElement(
               "button",
@@ -1639,8 +1643,8 @@ export default function VakeelVoiceDashboard() {
                 onClick: () => handleLanguageChange(opt.code),
                 className:
                   language === opt.code
-                    ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
-                    : "rounded-xl px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-900",
+                    ? "rounded-xl bg-amber-400 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
+                    : "rounded-xl px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-900",
               },
               opt.native
             )

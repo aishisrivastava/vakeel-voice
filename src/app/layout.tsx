@@ -14,8 +14,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased font-sans">
+    <html lang="en" className="overflow-x-hidden">
+      <body className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-900 antialiased font-sans">
         {children}
         <ViewportSwitcher />
       </body>

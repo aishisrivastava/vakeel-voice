@@ -2,14 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type { GeminiReasoningLog } from "@/types/vakeel";
 
-export const GEMINI_MODEL = "gemini-3.5-flash-lite";
-export const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
-export const GEMINI_TERTIARY_MODEL = "gemini-3-flash-preview";
+export const GEMINI_MODEL = "gemini-flash-latest";
+export const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+export const GEMINI_TERTIARY_MODEL = "gemini-2.5-flash-lite";
 
 const FAST_MODEL_CHAIN = [
   GEMINI_MODEL,
   GEMINI_FALLBACK_MODEL,
   GEMINI_TERTIARY_MODEL,
+  "gemini-3.5-flash-lite",
 ] as const;
 
 const DEFAULT_ATTEMPT_TIMEOUT_MS = 15000;
@@ -221,7 +222,7 @@ async function callGeminiRest(
       }
 
       if (
-        (effectiveStatus === 404 || effectiveStatus === 429 || effectiveStatus === 503) &&
+        (effectiveStatus === 403 || effectiveStatus === 404 || effectiveStatus === 429 || effectiveStatus === 503) &&
         i < FAST_MODEL_CHAIN.length - 1
       ) {
         lastError = new Error(
