@@ -1,16 +1,5 @@
-node_modules/
+﻿node_modules/
 .next/
 out/
-.env
-.env.local
-.env*.local
-.env.production
-.env.yaml
-*.log
-.DS_Store
-
-.env*
-!.env.example
-
 .env*
 !.env.example
