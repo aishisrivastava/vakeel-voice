@@ -8,3 +8,6 @@ out/
 .env.yaml
 *.log
 .DS_Store
+
+.env*
+!.env.example
