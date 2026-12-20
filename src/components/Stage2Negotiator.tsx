@@ -834,7 +834,7 @@ export function Stage2Negotiator({
   const fetchWithTimeout = async (
     url: string,
     init: RequestInit,
-    timeoutMs = 12000
+    timeoutMs = 45000
   ): Promise<Response> => {
     const ctrl = new AbortController();
     fetchAbortRef.current = ctrl;
