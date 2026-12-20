@@ -42,7 +42,7 @@ export function ReasoningLogsPanel({ logs, isBusy }: ReasoningLogsPanelProps) {
             </h2>
             <p className="text-[11px] text-slate-500">
               Real-time{" "}
-              <span className="font-mono text-emerald-700">gemini-2.5-flash</span>{" "}
+              <span className="font-mono text-emerald-700">gemini-3.5-flash-lite</span>{" "}
               audit trail
             </p>
           </div>

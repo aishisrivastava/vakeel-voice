@@ -1,30 +1,43 @@
-﻿"use client";
+"use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  BadgeCheck,
   Building2,
   Check,
+  ChevronDown,
   CreditCard,
   FileSearch,
   Gavel,
   Globe,
+  HeartHandshake,
+  HelpCircle,
+  Home,
   Lock,
   LogOut,
+  Mail,
+  MessageCircle,
+  Phone,
   PhoneCall,
   Plane,
+  Play,
   Plus,
   Scale,
   SearchCheck,
+  Share2,
   ShieldCheck,
   ShoppingBag,
-  TrendingUp,
+  Sparkles,
+  Square,
+  X,
 } from "lucide-react";
+import { FaqSection } from "@/components/FaqSection";
 import { Stage1Invoice } from "@/components/Stage1Invoice";
 import { Stage2Negotiator } from "@/components/Stage2Negotiator";
 import { Stage3Reconciliation } from "@/components/Stage3Reconciliation";
 import { Stage4LegalDocs } from "@/components/Stage4LegalDocs";
+import { t, type SupportedLang } from "@/lib/i18n";
+export type { SupportedLang };
 import type {
   GeminiReasoningLog,
   GeneratedLegalSuite,
@@ -34,8 +47,6 @@ import type {
   StatementReconciliation,
   TranscriptMessage,
 } from "@/types/vakeel";
-
-export type SupportedLang = "en" | "hi" | "mr" | "ta";
 
 const LANG_OPTIONS: Array<{ code: SupportedLang; native: string }> = [
   { code: "en", native: "EN" },
@@ -57,15 +68,121 @@ interface GoogleUserProfile {
   name: string;
   email: string;
   initials: string;
+  picture?: string;
+}
+
+interface GoogleAccountsId {
+  initialize: (cfg: {
+    client_id: string;
+    callback: (response: { credential?: string }) => void;
+    auto_select?: boolean;
+  }) => void;
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      theme?: "outline" | "filled_blue" | "filled_black";
+      size?: "large" | "medium" | "small";
+      shape?: "rectangular" | "pill" | "circle" | "square";
+      text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+      width?: number;
+      logo_alignment?: "left" | "center";
+    }
+  ) => void;
+  prompt: () => void;
+  disableAutoSelect: () => void;
+}
+
+function decodeGoogleJwtPayload(token: string): Record<string, string> | null {
+  try {
+    const base64Url = token.split(".")[1];
+    if (!base64Url) return null;
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const decoded = new TextDecoder().decode(bytes);
+    return JSON.parse(decoded) as Record<string, string>;
+  } catch {
+    return null;
+  }
 }
 
 export default function VakeelVoiceDashboard() {
   const [user, setUser] = useState<GoogleUserProfile | null>(null);
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
   const [language, setLanguage] = useState<SupportedLang>("en");
   const [activeStage, setActiveStage] = useState<1 | 2 | 3 | 4>(1);
+  const [autoStartCall, setAutoStartCall] = useState(false);
+  const [showCover, setShowCover] = useState(true);
+  const [showFaqModal, setShowFaqModal] = useState(false);
+  const [coverFaqOpen, setCoverFaqOpen] = useState(false);
+  const [selectedRail, setSelectedRail] = useState<"upi" | "flights" | "ecommerce" | "banks">("flights");
+  const [activeCapIdx, setActiveCapIdx] = useState<number>(0);
+  const [isCapPaused, setIsCapPaused] = useState<boolean>(false);
+  const capRailRef = useRef<HTMLDivElement | null>(null);
+  const capTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [previewAmount, setPreviewAmount] = useState<number>(14850);
+  const [previewDelay, setPreviewDelay] = useState<number>(13);
+  const [isPreviewSpeaking, setIsPreviewSpeaking] = useState<boolean>(false);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [userPhone, setUserPhone] = useState<string>("");
+  const [seniorMode, setSeniorMode] = useState<boolean>(false);
+  const [guardianEmail, setGuardianEmail] = useState<string>("");
+  const [sharedFamily, setSharedFamily] = useState<boolean>(false);
+  const [screenMode, setScreenMode] = useState<"mobile" | "tablet" | "desktop">("desktop");
   const [, setIsBusy] = useState(false);
+
+  useEffect(() => {
+    const isCoverVisible = !user || showCover;
+    if (!isCoverVisible || isCapPaused) return;
+    const timer = setInterval(() => {
+      setActiveCapIdx((prev) => (prev + 1) % 6);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isCapPaused, user, showCover]);
+
+  useEffect(() => {
+    const rail = capRailRef.current;
+    const activeBtn = capTabRefs.current[activeCapIdx];
+    if (!rail || !activeBtn) return;
+    if (rail.scrollWidth > rail.clientWidth + 4) {
+      const targetLeft =
+        activeBtn.offsetLeft - rail.clientWidth / 2 + activeBtn.clientWidth / 2;
+      rail.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+    }
+  }, [activeCapIdx, screenMode]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncMode = () => {
+      const ds = document.documentElement.dataset.screenMode;
+      if (ds === "mobile" || ds === "tablet" || ds === "desktop") {
+        setScreenMode(ds);
+      } else if (window.innerWidth < 640) {
+        setScreenMode("mobile");
+      } else if (window.innerWidth < 1024) {
+        setScreenMode("tablet");
+      } else {
+        setScreenMode("desktop");
+      }
+    };
+    syncMode();
+    const onScreenMode = (ev: Event) => {
+      const next = (ev as CustomEvent<string>).detail;
+      if (next === "mobile" || next === "tablet" || next === "desktop") {
+        setScreenMode(next);
+      }
+    };
+    window.addEventListener("vv-screen-mode", onScreenMode);
+    window.addEventListener("resize", syncMode);
+    return () => {
+      window.removeEventListener("vv-screen-mode", onScreenMode);
+      window.removeEventListener("resize", syncMode);
+    };
+  }, []);
 
   const [extraction, setExtraction] = useState<InvoiceExtraction | null>(null);
   const [transcript, setTranscript] = useState<TranscriptMessage[]>([]);
@@ -76,8 +193,36 @@ export default function VakeelVoiceDashboard() {
   const [legalSuite, setLegalSuite] = useState<GeneratedLegalSuite | null>(null);
   const [, setLogs] = useState<GeminiReasoningLog[]>([]);
 
-    useEffect(() => {
+  useEffect(() => {
     try {
+      const savedLang = localStorage.getItem("vakeel_lang");
+      if (
+        savedLang === "en" ||
+        savedLang === "hi" ||
+        savedLang === "mr" ||
+        savedLang === "ta"
+      ) {
+        setLanguage(savedLang);
+      }
+      const savedPhone = localStorage.getItem("vakeel_user_phone");
+      if (savedPhone) {
+        setUserPhone(savedPhone);
+      }
+      const savedSenior = localStorage.getItem("vakeel_senior_mode");
+      if (savedSenior === "true") {
+        setSeniorMode(true);
+      }
+      const savedGuardian = localStorage.getItem("vakeel_guardian_email");
+      if (savedGuardian) {
+        setGuardianEmail(savedGuardian);
+      }
+      const savedUser = localStorage.getItem("vakeel_google_user");
+      if (savedUser) {
+        const parsedUser = JSON.parse(savedUser) as GoogleUserProfile;
+        if (parsedUser?.email && parsedUser?.name) {
+          setUser(parsedUser);
+        }
+      }
       const saved = localStorage.getItem("vakeel_case_v1");
       if (saved) {
         const d = JSON.parse(saved);
@@ -91,6 +236,117 @@ export default function VakeelVoiceDashboard() {
       }
     } catch {}
   }, []);
+
+  const handleLanguageChange = (nextLang: SupportedLang) => {
+    setLanguage(nextLang);
+    try {
+      localStorage.setItem("vakeel_lang", nextLang);
+    } catch {}
+
+    if (extraction && (extraction.disputeSummary || extraction.applicableGuidelines?.length)) {
+      const targetSnapshot = extraction;
+      fetch("/api/translate-case", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: nextLang,
+          disputeSummary: targetSnapshot.disputeSummary,
+          applicableGuidelines: targetSnapshot.applicableGuidelines,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((translated) => {
+          if (!translated) return;
+          setExtraction((prev) => {
+            if (!prev || prev.orderId !== targetSnapshot.orderId) return prev;
+            return {
+              ...prev,
+              disputeSummary: translated.disputeSummary || prev.disputeSummary,
+              applicableGuidelines:
+                Array.isArray(translated.applicableGuidelines) &&
+                translated.applicableGuidelines.length > 0
+                  ? translated.applicableGuidelines
+                  : prev.applicableGuidelines,
+            };
+          });
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handlePhoneChange = (nextPhone: string) => {
+    setUserPhone(nextPhone);
+    try {
+      localStorage.setItem("vakeel_user_phone", nextPhone);
+    } catch {}
+  };
+
+  const toggleSeniorMode = () => {
+    setSeniorMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("vakeel_senior_mode", String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleGuardianEmailChange = (nextEmail: string) => {
+    setGuardianEmail(nextEmail);
+    try {
+      if (nextEmail) {
+        localStorage.setItem("vakeel_guardian_email", nextEmail);
+      } else {
+        localStorage.removeItem("vakeel_guardian_email");
+      }
+    } catch {}
+  };
+
+  const buildGuardianAlertBody = () => {
+    const merchant = extraction?.merchantName || "Merchant (Receipt Pending)";
+    const amount = extraction?.disputedAmountInr
+      ? `₹${extraction.disputedAmountInr.toLocaleString("en-IN")}`
+      : "Pending receipt upload";
+    const utr = extraction?.utrId || "Pending verification";
+    const ticket = terms.ticketId || "Pending call lock";
+    const stageStatus =
+      activeStage === 1
+        ? "Stage 1 — Receipt Verified & Problem Intake"
+        : activeStage === 2
+        ? "Stage 2 — Live Support Call & Nodal Notice"
+        : activeStage === 3
+        ? "Stage 3 — Bank/UPI Statement Audit"
+        : "Stage 4 — Bank Chargeback & RBI Ombudsman Filing";
+    return [
+      "VakeelVoice Live Family Guardian Update:",
+      `• Merchant: ${merchant}`,
+      `• Disputed Amount: ${amount}`,
+      `• NPCI UTR Reference: ${utr}`,
+      `• Grievance Ticket ID: ${ticket}`,
+      `• Current Status: ${stageStatus}`,
+      "",
+      "You are set as Trusted Family Guardian (Auto-CC) on this dispute.",
+    ].join("\n");
+  };
+
+  const handleEmailGuardianNow = () => {
+    const cleanEmail = guardianEmail.trim();
+    if (!cleanEmail.includes("@")) return;
+    const url =
+      "https://mail.google.com/mail/?view=cm&fs=1&to=" +
+      encodeURIComponent(cleanEmail) +
+      "&su=" +
+      encodeURIComponent("VakeelVoice Alert: Refund Dispute Update") +
+      "&body=" +
+      encodeURIComponent(buildGuardianAlertBody());
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleWhatsAppGuardianAlert = () => {
+    const url =
+      "https://wa.me/?text=" + encodeURIComponent(buildGuardianAlertBody());
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   useEffect(() => {
     try {
@@ -113,48 +369,112 @@ export default function VakeelVoiceDashboard() {
     setLogs((prev) => [log, ...prev]);
   };
 
-    useEffect(() => {
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    if (!clientId || typeof window === "undefined") return;
-    const script = document.createElement("script");
-    script.src = "https://google.com";
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      const g = (window as unknown as { google?: { accounts?: { id?: { initialize: (cfg: unknown) => void; prompt: () => void } } } }).google;
-      g?.accounts?.id?.initialize({
-        client_id: clientId,
+  useEffect(() => {
+    const isCoverVisible = !user || showCover;
+    if (!isCoverVisible || !googleClientId || typeof window === "undefined") return;
+
+    let retryTimer: ReturnType<typeof setInterval> | null = null;
+
+    const initGoogleButton = (): boolean => {
+      const g = (
+        window as unknown as {
+          google?: { accounts?: { id?: GoogleAccountsId } };
+        }
+      ).google;
+      if (!g?.accounts?.id || !googleBtnRef.current) return false;
+
+      g.accounts.id.initialize({
+        client_id: googleClientId,
         callback: (response: { credential?: string }) => {
-          if (!response.credential) return;
+          if (!response.credential) {
+            setAuthError("Google Sign-In did not return a valid credential.");
+            return;
+          }
+          const payload = decodeGoogleJwtPayload(response.credential);
+          if (!payload || !payload.email) {
+            setAuthError("Unable to decode verified Google profile.");
+            return;
+          }
+          const fullName = payload.name || payload.email.split("@")[0] || "Verified User";
+          const parts = fullName.trim().split(/\s+/);
+          const initials = ((parts[0]?.[0] || "U") + (parts[1]?.[0] || "")).toUpperCase();
+          const profile: GoogleUserProfile = {
+            name: fullName,
+            email: payload.email,
+            initials,
+            picture: payload.picture || undefined,
+          };
+          setAuthError(null);
+          setUser(profile);
+          setShowCover(false);
           try {
-            const payload = JSON.parse(atob(response.credential.split(".")[1]));
-            const fullName = payload.name || "Verified User";
-            const parts = fullName.trim().split(/\s+/);
-            const initials = (parts[0]?.[0] || "U") + (parts[1]?.[0] || "");
-            setUser({
-              name: fullName,
-              email: payload.email || "",
-              initials: initials.toUpperCase(),
-            });
+            localStorage.setItem("vakeel_google_user", JSON.stringify(profile));
           } catch {}
         },
       });
-    };
-    document.body.appendChild(script);
-  }, []);
 
-  const handleGoogleSignIn = () => {
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    const g = (window as unknown as { google?: { accounts?: { id?: { prompt: () => void } } } }).google;
-    if (clientId && g?.accounts?.id) {
-      g.accounts.id.prompt();
-      return;
+      googleBtnRef.current.innerHTML = "";
+      g.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        width: 400,
+        logo_alignment: "left",
+      });
+      return true;
+    };
+
+    const existingScript = document.getElementById("google-gsi-client") as HTMLScriptElement | null;
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.id = "google-gsi-client";
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (initGoogleButton() && retryTimer) {
+          clearInterval(retryTimer);
+          retryTimer = null;
+        }
+      };
+      script.onerror = () => {
+        setAuthError("Failed to load Google Identity Services script.");
+      };
+      document.head.appendChild(script);
     }
-    setIsSigningIn(true);
-    setTimeout(() => {
-      setUser({ name: "Aarav Kulkarni", email: "aarav.kulkarni@gmail.com", initials: "AK" });
-      setIsSigningIn(false);
-    }, 300);
+
+    if (!initGoogleButton()) {
+      retryTimer = setInterval(() => {
+        if (initGoogleButton() && retryTimer) {
+          clearInterval(retryTimer);
+          retryTimer = null;
+        }
+      }, 150);
+    }
+
+    return () => {
+      if (retryTimer) {
+        clearInterval(retryTimer);
+        retryTimer = null;
+      }
+    };
+  }, [user, showCover, googleClientId]);
+
+  const handleSignOut = () => {
+    try {
+      const g = (
+        window as unknown as {
+          google?: { accounts?: { id?: GoogleAccountsId } };
+        }
+      ).google;
+      g?.accounts?.id?.disableAutoSelect();
+      localStorage.removeItem("vakeel_google_user");
+      localStorage.removeItem("vakeel_guardian_email");
+    } catch {}
+    setGuardianEmail("");
+    setShowCover(true);
+    setUser(null);
   };
 
   const resetCase = () => {
@@ -192,432 +512,1386 @@ export default function VakeelVoiceDashboard() {
     })
   );
 
-  // === DENSE, ZERO-GAP FINTECH MOBILE COVER PAGE ===
-  if (!user) {
-    const timeline = [
+  const handleVoicePreview = async () => {
+    if (typeof window === "undefined") return;
+    if (isPreviewSpeaking) {
+      if (previewAudioRef.current) {
+        try {
+          previewAudioRef.current.pause();
+          previewAudioRef.current.src = "";
+        } catch {}
+        previewAudioRef.current = null;
+      }
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsPreviewSpeaking(false);
+      return;
+    }
+
+    const totalClaim = previewAmount + previewDelay * 100;
+    const sampleRebuttals: Record<SupportedLang, string> = {
+      en: `Under RBI Circular 2019-20 slash 67, store credit is unlawful. Refund rupees ${previewAmount} plus ${previewDelay * 100} rupees RBI delay penalty, totaling ${totalClaim} rupees, and issue my Grievance Ticket ID now.`,
+      hi: `आरबीआई परिपत्र के अनुसार स्टोर क्रेडिट अमान्य है। कृपया ₹${previewAmount} का पूरा रिफंड और ₹${previewDelay * 100} का आरबीआई विलंब मुआवज़ा जारी करें तथा तुरंत ग्रीवांस टिकट आईडी दें।`,
+      mr: `आरबीआय परिपत्रकानुसार स्टोअर क्रेडिट बेकायदेशीर आहे. कृपया ₹${previewAmount} चा संपूर्ण रिफंड आणि ₹${previewDelay * 100} विलंब भरपाई देऊन तात्काळ तिकीट आयडी नोंदवा.`,
+      ta: `ஆர்பிஐ விதிப்படி ஸ்டோர் கிரெடிட் செல்லாது. ₹${previewAmount} முழு ரீஃபண்ட் மற்றும் ₹${previewDelay * 100} தாமத இழப்பீட்டை உடனே வழங்கி புகார் டிக்கெட் எண் கொடுங்கள்.`,
+    };
+    const localeMap: Record<SupportedLang, string> = {
+      en: "en-IN",
+      hi: "hi-IN",
+      mr: "mr-IN",
+      ta: "ta-IN",
+    };
+    const textToSpeak = sampleRebuttals[language] || sampleRebuttals.en;
+    setIsPreviewSpeaking(true);
+
+    try {
+      const ttsRes = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: textToSpeak,
+          language,
+          speaker: "VAKEEL_AI",
+        }),
+      });
+      if (ttsRes.ok) {
+        const ttsJson = (await ttsRes.json()) as {
+          audioContent?: string;
+          mimeType?: string;
+          fallback?: boolean;
+        };
+        if (ttsJson.audioContent && !ttsJson.fallback) {
+          const audio = new Audio(
+            `data:${ttsJson.mimeType || "audio/wav"};base64,${ttsJson.audioContent}`
+          );
+          previewAudioRef.current = audio;
+          audio.onended = () => {
+            previewAudioRef.current = null;
+            setIsPreviewSpeaking(false);
+          };
+          audio.onerror = () => {
+            previewAudioRef.current = null;
+            setIsPreviewSpeaking(false);
+          };
+          await audio.play();
+          return;
+        }
+      }
+    } catch {
+      // Fall through to strict native OS Web Speech fallback
+    }
+
+    if (!("speechSynthesis" in window)) {
+      setIsPreviewSpeaking(false);
+      return;
+    }
+
+    const voices = window.speechSynthesis.getVoices();
+    const nativeMatches = voices.filter((v) =>
+      v.lang.toLowerCase().startsWith(language)
+    );
+    if (language !== "en" && nativeMatches.length === 0) {
+      setIsPreviewSpeaking(false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(textToSpeak);
+    utt.lang = localeMap[language] || "en-IN";
+    utt.rate = 0.98;
+    if (nativeMatches[0]) utt.voice = nativeMatches[0];
+    utt.onstart = () => setIsPreviewSpeaking(true);
+    utt.onend = () => setIsPreviewSpeaking(false);
+    utt.onerror = () => setIsPreviewSpeaking(false);
+    window.speechSynthesis.speak(utt);
+  };
+
+  // === ULTRA-CLEAN VISUAL-FIRST GEMINI COVER PAGE ===
+  const isMobile = screenMode === "mobile";
+
+  if (!user || showCover) {
+    const rails: Array<{
+      id: "upi" | "flights" | "ecommerce" | "banks";
+      icon: typeof CreditCard;
+      label: string;
+      amount: number;
+      delay: number;
+    }> = [
+      { id: "upi", icon: CreditCard, label: t(language, "railUpi"), amount: 8500, delay: 9 },
+      { id: "flights", icon: Plane, label: t(language, "railAirlines"), amount: 14850, delay: 13 },
+      { id: "ecommerce", icon: ShoppingBag, label: t(language, "railEcommerce"), amount: 24900, delay: 18 },
+      { id: "banks", icon: Building2, label: t(language, "railBanks"), amount: 42000, delay: 22 },
+    ];
+
+    const rbiPenalty = previewDelay * 100;
+    const enforcedClaim = previewAmount + rbiPenalty;
+    const penaltyPct = Math.min(45, Math.max(4, Math.round((rbiPenalty / enforcedClaim) * 100)));
+    const donutRadius = 26;
+    const donutCircumference = 2 * Math.PI * donutRadius;
+    const penaltyArc = (penaltyPct / 100) * donutCircumference;
+    const principalArc = donutCircumference - penaltyArc;
+
+    // Dynamic SVG Area Growth Curve scaling with sliders
+    const normAmt = Math.min(1, Math.max(0.15, previewAmount / 100000));
+    const normDelay = Math.min(1, Math.max(0.15, previewDelay / 30));
+    const yStart = Math.round(58 - normAmt * 12);
+    const yMid1 = Math.round(yStart - 6 - normDelay * 8);
+    const yMid2 = Math.round(yMid1 - 10 - normAmt * 10);
+    const yEnd = Math.max(8, Math.round(yMid2 - 12 - normDelay * 10));
+    const curvePath = `M 8 ${yStart} C 65 ${yStart}, 85 ${yMid1}, 130 ${yMid1} C 175 ${yMid1}, 195 ${yMid2}, 235 ${yMid2} C 260 ${yMid2}, 275 ${yEnd}, 292 ${yEnd}`;
+    const areaPath = `${curvePath} L 292 68 L 8 68 Z`;
+
+    const eqHeights = [
+      "h-2.5", "h-5", "h-3.5", "h-7", "h-4", "h-8", "h-3",
+      "h-6", "h-4.5", "h-7", "h-3.5", "h-6", "h-4", "h-2.5",
+    ];
+
+    const capabilities = [
       {
-        step: "01",
+        num: "01",
+        tag: t(language, "cap1Tag"),
         icon: FileSearch,
-        title: "Receipt & UPI Forensics",
-        desc: "Extracts UTR, GSTIN & maps RBI TAT rules instantly.",
+        title: t(language, "cap1Title"),
+        desc: t(language, "cap1Desc"),
+        citation: "NPCI UPI • GSTIN OCR",
+        telemetry: [
+          { k: "UTR / RRN", v: "432891044712" },
+          { k: "Format", v: "PDF • PNG • Live Cam" },
+          { k: "Integrity", v: "Zero-Hallucination" },
+        ],
       },
       {
-        step: "02",
+        num: "02",
+        tag: t(language, "cap2Tag"),
         icon: PhoneCall,
-        title: "Autonomous AI Voice Call",
-        desc: "Counters store-credit stalls & locks Ticket IDs.",
+        title: t(language, "cap2Title"),
+        desc: t(language, "cap2Desc"),
+        citation: "CPA 2019 • E-Commerce Rules",
+        telemetry: [
+          { k: "Languages", v: "EN • हिन्दी • मराठी • தமிழ்" },
+          { k: "IVR Routing", v: "DTMF Keys 1–7, 9, 0" },
+          { k: "Nodal Notice", v: "Auto-Drafted" },
+        ],
       },
       {
-        step: "03",
+        num: "03",
+        tag: t(language, "cap3Tag"),
+        icon: SearchCheck,
+        title: t(language, "cap3Title"),
+        desc: t(language, "cap3Desc"),
+        citation: "RBI/2019-20/67 • T+5 TAT",
+        telemetry: [
+          { k: "Debit Audit", v: "UTR Line-by-Line" },
+          { k: "Credit Check", v: "₹0.00 Reversal Proof" },
+          { k: "SLA Window", v: "Past T+5 Breach" },
+        ],
+      },
+      {
+        num: "04",
+        tag: t(language, "cap4Tag"),
         icon: Gavel,
-        title: "Statement Audit & Ombudsman PDFs",
-        desc: "Proves SLA breach, adds ₹100/day penalty & files RB-IOS notice.",
+        title: t(language, "cap4Title"),
+        desc: t(language, "cap4Desc"),
+        citation: "RB-IOS 2021 • ₹100/day",
+        telemetry: [
+          { k: "Bank Filing", v: "NPCI Chargeback PDF" },
+          { k: "Ombudsman", v: "RB-IOS 2021 Notice" },
+          { k: "Penalty", v: "₹100 / Day Accrued" },
+        ],
+      },
+      {
+        num: "05",
+        tag: t(language, "cap5Tag"),
+        icon: HeartHandshake,
+        title: t(language, "cap5Title"),
+        desc: t(language, "cap5Desc"),
+        citation: "RBI Senior Citizen Charter",
+        telemetry: [
+          { k: "Voice Pace", v: "0.85x Calm Cadence" },
+          { k: "Auto-CC", v: "Gmail + WhatsApp" },
+          { k: "Briefing", v: "Plain-Language" },
+        ],
+      },
+      {
+        num: "06",
+        tag: t(language, "cap6Tag"),
+        icon: ShieldCheck,
+        title: t(language, "cap6Title"),
+        desc: t(language, "cap6Desc"),
+        citation: "BSA 2023 • Section 63",
+        telemetry: [
+          { k: "Digest", v: "SHA-256 Fingerprinted" },
+          { k: "Exhibits", v: "A (Bill) • B (Call) • C (Bank)" },
+          { k: "Evidence", v: "Tamper-Proof Seal" },
+        ],
       },
     ];
-
-    const rails = [
-      { icon: CreditCard, label: "UPI & Cards" },
-      { icon: Plane, label: "Airlines" },
-      { icon: ShoppingBag, label: "E-Commerce" },
-      { icon: Building2, label: "Banks" },
-    ];
-
-    const waveHeights = ["h-2.5", "h-5", "h-3.5", "h-7", "h-4", "h-8", "h-3.5", "h-6", "h-4", "h-7", "h-3.5", "h-5", "h-2.5"];
+    const activeCap = capabilities[activeCapIdx] || capabilities[0];
+    const ActiveCapIcon = activeCap.icon;
 
     return React.createElement(
       "div",
-      { className: "vv-mobile-frame bg-white" },
-      // Top Golden-Yellow Hero Banner
+      { className: "vv-mobile-frame bg-gradient-to-b from-amber-50/50 via-white to-amber-50/30" },
+      // Executive Top Bar
       React.createElement(
-        "div",
-        { className: "relative shrink-0 overflow-hidden rounded-b-3xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 px-5 pt-4 pb-5 text-slate-950 shadow-sm" },
-        React.createElement("div", { className: "pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/30 blur-xl" }),
-
-        // Brand Bar
+        "header",
+        { className: "shrink-0 border-b border-amber-200/80 bg-white/90 px-5 py-4 sm:px-7 sm:py-5 backdrop-blur-sm" },
         React.createElement(
           "div",
-          { className: "relative flex items-center justify-between" },
+          {
+            className: isMobile
+              ? "flex flex-wrap items-center justify-between gap-3"
+              : "flex items-center justify-between gap-4",
+          },
           React.createElement(
             "div",
-            { className: "flex items-center gap-2.5" },
+            { className: "flex shrink-0 items-center gap-3" },
             React.createElement(
               "div",
-              { className: "flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-amber-400 shadow-md" },
-              React.createElement(Scale, { className: "h-5 w-5 stroke-[2.3]" })
+              { className: "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-sm" },
+              React.createElement(Scale, { className: "h-6 w-6 stroke-[2.4]" })
             ),
             React.createElement(
               "div",
+              { className: "leading-none" },
+              React.createElement("div", { className: "text-xl sm:text-2xl font-black leading-none tracking-tight text-slate-950" }, "VakeelVoice"),
+              React.createElement("div", { className: "mt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800" }, t(language, "brandTagline"))
+            )
+          ),
+          React.createElement(
+            "div",
+            { className: "flex shrink-0 items-center gap-1 rounded-2xl border border-amber-200 bg-amber-50/70 p-1.5" },
+            React.createElement(Globe, { className: "ml-1.5 mr-0.5 h-4 w-4 shrink-0 text-amber-700" }),
+            LANG_OPTIONS.map((opt) =>
+              React.createElement(
+                "button",
+                {
+                  key: opt.code,
+                  type: "button",
+                  onClick: () => handleLanguageChange(opt.code),
+                  className:
+                    language === opt.code
+                      ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
+                      : "rounded-xl px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-950",
+                },
+                opt.native
+              )
+            )
+          )
+        )
+      ),
+
+      // Main Visual-First Scroll Container
+      React.createElement(
+        "main",
+        { className: "flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7" },
+        React.createElement(
+          "div",
+          { className: "mx-auto max-w-6xl space-y-6" },
+          // Asymmetric 2-Column Hero Grid (Vertical Stack in Mobile Mode)
+          React.createElement(
+            "div",
+            {
+              className: isMobile
+                ? "grid grid-cols-1 gap-5"
+                : "grid grid-cols-1 items-center gap-6 lg:grid-cols-12",
+            },
+
+            // LEFT HERO COLUMN
+            React.createElement(
+              "div",
+              { className: isMobile ? "space-y-4" : "space-y-4 lg:col-span-6" },
+              // Gemini Badge
+              React.createElement(
+                "div",
+                { className: "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold tracking-wide whitespace-nowrap bg-amber-100/90 border border-amber-300 text-amber-950 shadow-2xs" },
+                React.createElement(Sparkles, { className: "h-3.5 w-3.5 shrink-0 text-amber-600" }),
+                t(language, "coverTopBadge")
+              ),
+              // High-Impact Short Headline
+              React.createElement(
+                "h1",
+                {
+                  className: isMobile
+                    ? "text-4xl font-black leading-[1.08] tracking-tight text-slate-950"
+                    : "text-4xl sm:text-5xl lg:text-[3.4rem] font-black leading-[1.08] tracking-tight text-slate-950",
+                },
+                t(language, "coverHeroLine1"),
+                React.createElement(
+                  "span",
+                  { className: "bg-gradient-to-r from-amber-600 to-yellow-500 bg-clip-text text-transparent" },
+                  t(language, "coverHeroLine2")
+                )
+              ),
+              // 4 Interactive Dispute Category Segmented Pill Bar
+              React.createElement(
+                "div",
+                { className: "grid grid-cols-2 md:grid-cols-4 gap-2 rounded-2xl border border-amber-200/80 bg-[#FFFDF7] p-2 w-full" },
+                rails.map((r) => {
+                  const Icon = r.icon;
+                  const active = selectedRail === r.id;
+                  return React.createElement(
+                    "button",
+                    {
+                      key: r.id,
+                      type: "button",
+                      onClick: () => {
+                        setSelectedRail(r.id);
+                        setPreviewAmount(r.amount);
+                        setPreviewDelay(r.delay);
+                      },
+                      className:
+                        "w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all min-w-0 " +
+                        (active
+                          ? "bg-amber-400 text-slate-950 shadow-xs border border-amber-500/40"
+                          : "bg-white text-slate-700 border border-amber-100 hover:border-amber-300 hover:text-slate-950"),
+                    },
+                    React.createElement(Icon, {
+                      className: active
+                        ? "h-3.5 w-3.5 shrink-0 text-slate-950"
+                        : "h-3.5 w-3.5 shrink-0 text-amber-600",
+                    }),
+                    React.createElement("span", { className: "truncate" }, r.label)
+                  );
+                })
+              )
+            ),
+
+            // RIGHT HERO COLUMN: Interactive Visual Telemetry & Live Voice Preview Card
+            React.createElement(
+              "div",
+              { className: isMobile ? "" : "lg:col-span-6" },
+              React.createElement(
+                "div",
+                { className: isMobile ? "rounded-3xl border-2 border-amber-300 bg-white p-4 shadow-xl space-y-4" : "rounded-3xl border-2 border-amber-300 bg-white p-5 sm:p-6 shadow-xl space-y-5" },
+                // 1. Live Gemini Voice Preview Strip
+                React.createElement(
+                  "div",
+                  { className: "flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-3.5 py-3" },
+                  React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: handleVoicePreview,
+                      className:
+                        "inline-flex items-center gap-2 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-2xs transition hover:bg-amber-300",
+                    },
+                    isPreviewSpeaking
+                      ? React.createElement(Square, { className: "h-3.5 w-3.5 fill-current" })
+                      : React.createElement(Play, { className: "h-3.5 w-3.5 fill-current" }),
+                    isPreviewSpeaking
+                      ? t(language, "stopPreviewBtn")
+                      : t(language, "hearGeminiBtn")
+                  ),
+                  React.createElement(
+                    "div",
+                    { className: "flex items-center gap-1" },
+                    eqHeights.map((h, i) =>
+                      React.createElement("span", {
+                        key: i,
+                        style: { animationDelay: `${(i % 5) * 90}ms` },
+                        className:
+                          "w-1 rounded-full transition-all " +
+                          (isPreviewSpeaking
+                            ? `${h} bg-amber-500 animate-pulse`
+                            : "h-2.5 bg-amber-300"),
+                      })
+                    )
+                  )
+                ),
+
+                // 2. Bold Enforced Claim Header + Interactive Sliders
+                React.createElement(
+                  "div",
+                  { className: "space-y-3" },
+                  React.createElement(
+                    "div",
+                    { className: "flex flex-wrap items-end justify-between gap-2" },
+                    React.createElement(
+                      "div",
+                      null,
+                      React.createElement(
+                        "div",
+                        { className: "font-mono text-[10px] font-extrabold uppercase tracking-wider text-amber-800" },
+                        t(language, "enforcedClaimLabel")
+                      ),
+                      React.createElement(
+                        "div",
+                        { className: "font-mono text-2xl sm:text-3xl font-black tracking-tight text-slate-950 tabular-nums" },
+                        `₹${enforcedClaim.toLocaleString("en-IN")}`
+                      )
+                    ),
+                    React.createElement(
+                      "span",
+                      { className: "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-800" },
+                      React.createElement(ShieldCheck, { className: "h-3.5 w-3.5" }),
+                      `+₹${rbiPenalty.toLocaleString("en-IN")} ${t(language, "simRbiPenaltySuffix")}`
+                    )
+                  ),
+
+                  React.createElement(
+                    "div",
+                    { className: isMobile ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2" },
+                    React.createElement(
+                      "div",
+                      { className: "rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
+                      React.createElement(
+                        "div",
+                        { className: "flex items-center justify-between text-[11px] font-bold text-slate-700" },
+                        React.createElement("span", null, t(language, "simRefundAmount")),
+                        React.createElement("span", { className: "font-mono text-slate-950" }, `₹${previewAmount.toLocaleString("en-IN")}`)
+                      ),
+                      React.createElement("input", {
+                        type: "range",
+                        min: 2000,
+                        max: 100000,
+                        step: 500,
+                        value: previewAmount,
+                        onChange: (ev: React.ChangeEvent<HTMLInputElement>) =>
+                          setPreviewAmount(Number(ev.target.value)),
+                        className: "mt-1.5 h-1.5 w-full cursor-pointer accent-amber-500",
+                      })
+                    ),
+                    React.createElement(
+                      "div",
+                      { className: "rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2" },
+                      React.createElement(
+                        "div",
+                        { className: "flex items-center justify-between text-[11px] font-bold text-slate-700" },
+                        React.createElement("span", null, t(language, "simDelay")),
+                        React.createElement("span", { className: "font-mono text-amber-800" }, `${previewDelay} ${t(language, "simDays")}`)
+                      ),
+                      React.createElement("input", {
+                        type: "range",
+                        min: 1,
+                        max: 30,
+                        step: 1,
+                        value: previewDelay,
+                        onChange: (ev: React.ChangeEvent<HTMLInputElement>) =>
+                          setPreviewDelay(Number(ev.target.value)),
+                        className: "mt-1.5 h-1.5 w-full cursor-pointer accent-amber-500",
+                      })
+                    )
+                  )
+                ),
+
+                // 3. Visual SVG Charts (Area Growth Curve + Donut Ring + Speed Bar)
+                React.createElement(
+                  "div",
+                  { className: "space-y-3" },
+                  // Golden-Amber SVG Area Growth Curve
+                  React.createElement(
+                    "div",
+                    { className: "rounded-2xl border border-amber-200/80 bg-gradient-to-b from-amber-50/60 to-white p-3" },
+                    React.createElement(
+                      "div",
+                      { className: "mb-1 flex items-center justify-between font-mono text-[10px] font-bold text-slate-500" },
+                      React.createElement("span", null, t(language, "simDay1Dispute")),
+                      React.createElement("span", { className: "text-amber-800" }, t(language, "simDay5Payout"))
+                    ),
+                    React.createElement(
+                      "svg",
+                      { viewBox: "0 0 300 72", className: "h-16 w-full overflow-visible" },
+                      React.createElement(
+                        "defs",
+                        null,
+                        React.createElement(
+                          "linearGradient",
+                          { id: "vvGoldGrad", x1: "0", y1: "0", x2: "0", y2: "1" },
+                          React.createElement("stop", { offset: "0%", stopColor: "#F59E0B", stopOpacity: "0.42" }),
+                          React.createElement("stop", { offset: "100%", stopColor: "#F59E0B", stopOpacity: "0.02" })
+                        )
+                      ),
+                      React.createElement("path", { d: areaPath, fill: "url(#vvGoldGrad)" }),
+                      React.createElement("path", {
+                        d: curvePath,
+                        fill: "none",
+                        stroke: "#D97706",
+                        strokeWidth: "2.5",
+                        strokeLinecap: "round",
+                      }),
+                      React.createElement("circle", { cx: "292", cy: String(yEnd), r: "4", fill: "#0F172A", stroke: "#FBBF24", strokeWidth: "2" })
+                    )
+                  ),
+
+                  // Side-by-Side SVG Donut Ring + Speed Bar Visual
+                  React.createElement(
+                    "div",
+                    { className: isMobile ? "grid grid-cols-1 gap-3" : "grid grid-cols-2 gap-3" },
+                    // Donut Ring: Principal vs. RBI Penalty
+                    React.createElement(
+                      "div",
+                      { className: "flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
+                      React.createElement(
+                        "svg",
+                        { viewBox: "0 0 68 68", className: "h-14 w-14 shrink-0 -rotate-90" },
+                        React.createElement("circle", {
+                          cx: "34",
+                          cy: "34",
+                          r: String(donutRadius),
+                          fill: "none",
+                          stroke: "#FDE68A",
+                          strokeWidth: "8",
+                        }),
+                        React.createElement("circle", {
+                          cx: "34",
+                          cy: "34",
+                          r: String(donutRadius),
+                          fill: "none",
+                          stroke: "#D97706",
+                          strokeWidth: "8",
+                          strokeDasharray: `${principalArc} ${donutCircumference}`,
+                        }),
+                        React.createElement("circle", {
+                          cx: "34",
+                          cy: "34",
+                          r: String(donutRadius),
+                          fill: "none",
+                          stroke: "#059669",
+                          strokeWidth: "8",
+                          strokeDasharray: `${penaltyArc} ${donutCircumference}`,
+                          strokeDashoffset: String(-principalArc),
+                        })
+                      ),
+                      React.createElement(
+                        "div",
+                        { className: "min-w-0 space-y-1 text-[10px] font-bold" },
+                        React.createElement(
+                          "div",
+                          { className: "flex items-center gap-1.5 text-slate-800" },
+                          React.createElement("span", { className: "h-2 w-2 rounded-full bg-amber-600" }),
+                          t(language, "simPrincipal")
+                        ),
+                        React.createElement(
+                          "div",
+                          { className: "flex items-center gap-1.5 text-emerald-700" },
+                          React.createElement("span", { className: "h-2 w-2 rounded-full bg-emerald-600" }),
+                          `${t(language, "simPenalty")} (${penaltyPct}%)`
+                        )
+                      )
+                    ),
+
+                    // Speed Bar Visual: 45d Stall vs 5d Gemini
+                    React.createElement(
+                      "div",
+                      { className: "flex flex-col justify-center space-y-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3" },
+                      React.createElement(
+                        "div",
+                        null,
+                        React.createElement(
+                          "div",
+                          { className: "flex justify-between font-mono text-[10px] font-bold text-slate-500" },
+                          React.createElement("span", null, t(language, "simStall")),
+                          React.createElement("span", null, "45d")
+                        ),
+                        React.createElement(
+                          "div",
+                          { className: "mt-1 h-2 w-full rounded-full bg-slate-200" },
+                          React.createElement("div", { className: "h-2 w-full rounded-full bg-slate-400" })
+                        )
+                      ),
+                      React.createElement(
+                        "div",
+                        null,
+                        React.createElement(
+                          "div",
+                          { className: "flex justify-between font-mono text-[10px] font-extrabold text-amber-800" },
+                          React.createElement("span", null, t(language, "simGemini")),
+                          React.createElement("span", null, "5d")
+                        ),
+                        React.createElement(
+                          "div",
+                          { className: "mt-1 h-2 w-full rounded-full bg-amber-100" },
+                          React.createElement("div", { className: "h-2 w-[14%] rounded-full bg-amber-500" })
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          // Interactive Tabbed Product Showcase (Stripe / Ramp / Linear Style)
+          React.createElement(
+            "div",
+            {
+              onMouseEnter: () => setIsCapPaused(true),
+              onMouseLeave: () => setIsCapPaused(false),
+              className:
+                "overflow-hidden rounded-2xl border border-amber-200/90 bg-white shadow-sm",
+            },
+            React.createElement(
+              "style",
               null,
-              React.createElement("div", { className: "text-base font-extrabold leading-none text-slate-950" }, "VakeelVoice"),
-              React.createElement("div", { className: "mt-1 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-900/80" }, "CONSUMER LEGAL & FINTECH")
+              "@keyframes vvCapProgress { from { width: 0%; } to { width: 100%; } }"
+            ),
+            React.createElement(
+              "div",
+              {
+                className: isMobile
+                  ? "flex flex-col"
+                  : "grid grid-cols-1 md:grid-cols-12",
+              },
+              // Left / Top Navigation Rail (6 Crisp Interactive Tabs)
+              React.createElement(
+                "div",
+                {
+                  ref: capRailRef,
+                  className: isMobile
+                    ? "flex gap-1.5 overflow-x-auto border-b border-amber-200/70 bg-amber-50/40 p-2.5 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
+                    : "flex flex-col gap-1 border-b border-amber-200/70 bg-amber-50/40 p-3 md:col-span-5 md:border-b-0 md:border-r",
+                },
+                capabilities.map((cap, idx) => {
+                  const isActive = idx === activeCapIdx;
+                  return React.createElement(
+                    "button",
+                    {
+                      key: cap.num,
+                      ref: (el: HTMLButtonElement | null) => {
+                        capTabRefs.current[idx] = el;
+                      },
+                      type: "button",
+                      onClick: () => {
+                        setIsCapPaused(true);
+                        setActiveCapIdx(idx);
+                      },
+                      className: isMobile
+                        ? "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition " +
+                          (isActive
+                            ? "bg-amber-400 text-slate-950 shadow-xs"
+                            : "bg-white text-slate-700 border border-amber-200/70 hover:bg-amber-100/50")
+                        : "flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition " +
+                          (isActive
+                            ? "bg-amber-400 text-slate-950 shadow-xs"
+                            : "text-slate-700 hover:bg-amber-100/50 hover:text-slate-950"),
+                    },
+                    React.createElement(
+                      "div",
+                      { className: "flex min-w-0 items-center gap-2.5" },
+                      React.createElement(
+                        "span",
+                        {
+                          className:
+                            "font-mono text-[10px] font-extrabold " +
+                            (isActive ? "text-amber-950" : "text-amber-700/70"),
+                        },
+                        cap.num
+                      ),
+                      React.createElement(
+                        "span",
+                        { className: "truncate text-xs font-bold" },
+                        cap.title
+                      )
+                    ),
+                    !isMobile
+                      ? React.createElement(
+                          "span",
+                          {
+                            className:
+                              "shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider " +
+                              (isActive
+                                ? "bg-amber-950/10 text-amber-950"
+                                : "bg-amber-100/70 text-amber-900/80"),
+                          },
+                          cap.tag
+                        )
+                      : null
+                  );
+                })
+              ),
+
+              // Right / Main Detail Stage
+              React.createElement(
+                "div",
+                {
+                  className: isMobile
+                    ? "relative space-y-4 bg-white p-4"
+                    : "relative flex flex-col justify-between space-y-5 bg-white p-5 sm:p-6 md:col-span-7",
+                },
+                // 2px Animated Amber Auto-Cycle Progress Bar
+                React.createElement(
+                  "div",
+                  { className: "absolute left-0 right-0 top-0 h-[2px] w-full overflow-hidden bg-amber-100" },
+                  React.createElement("div", {
+                    key: activeCapIdx,
+                    style: {
+                      animation: isCapPaused ? "none" : "vvCapProgress 4s linear forwards",
+                      width: isCapPaused ? "100%" : undefined,
+                    },
+                    className: "h-full bg-amber-400",
+                  })
+                ),
+                React.createElement(
+                  "div",
+                  { className: "space-y-3" },
+                  React.createElement(
+                    "div",
+                    { className: "flex flex-wrap items-center justify-between gap-2" },
+                    React.createElement(
+                      "div",
+                      { className: "flex items-center gap-2.5" },
+                      React.createElement(
+                        "div",
+                        {
+                          className:
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-2xs",
+                        },
+                        React.createElement(ActiveCapIcon, { className: "h-4 w-4" })
+                      ),
+                      React.createElement(
+                        "span",
+                        {
+                          className:
+                            "rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-amber-900",
+                        },
+                        `${activeCap.num} • ${activeCap.tag}`
+                      )
+                    ),
+                    React.createElement(
+                      "span",
+                      {
+                        className:
+                          "rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800",
+                      },
+                      activeCap.citation
+                    )
+                  ),
+                  React.createElement(
+                    "h2",
+                    { className: "text-lg sm:text-xl font-extrabold tracking-tight text-slate-950" },
+                    activeCap.title
+                  ),
+                  React.createElement(
+                    "p",
+                    { className: "text-xs sm:text-sm leading-relaxed text-slate-600" },
+                    activeCap.desc
+                  )
+                ),
+
+                // Compact Live Telemetry Preview Snippet
+                React.createElement(
+                  "div",
+                  {
+                    className:
+                      "rounded-xl border border-amber-200/80 bg-[#FFFDF7] p-3.5 space-y-2.5",
+                  },
+                  React.createElement(
+                    "div",
+                    { className: "flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-amber-900/80" },
+                    React.createElement("span", null, "LIVE ENGINE TELEMETRY"),
+                    React.createElement(
+                      "span",
+                      { className: "inline-flex items-center gap-1 text-emerald-700" },
+                      React.createElement("span", { className: "h-1.5 w-1.5 rounded-full bg-emerald-500" }),
+                      "READY"
+                    )
+                  ),
+                  React.createElement(
+                    "div",
+                    {
+                      className: isMobile
+                        ? "grid grid-cols-1 gap-2"
+                        : "grid grid-cols-3 gap-2",
+                    },
+                    activeCap.telemetry.map((item) =>
+                      React.createElement(
+                        "div",
+                        {
+                          key: item.k,
+                          className:
+                            "rounded-lg border border-amber-200/70 bg-white px-2.5 py-2",
+                        },
+                        React.createElement(
+                          "div",
+                          { className: "font-mono text-[9px] font-bold uppercase tracking-wider text-amber-800/75" },
+                          item.k
+                        ),
+                        React.createElement(
+                          "div",
+                          { className: "mt-0.5 truncate font-mono text-[11px] font-extrabold text-slate-900" },
+                          item.v
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          ),
+
+          // Collapsible FAQ Accordion (Clean max-w-3xl)
+          React.createElement(
+            "div",
+            { className: "mx-auto max-w-3xl overflow-hidden rounded-2xl border border-amber-200/90 bg-white shadow-xs" },
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: () => setCoverFaqOpen((prev) => !prev),
+                className: "flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-amber-50/50",
+              },
+              React.createElement(
+                "span",
+                { className: "flex items-center gap-2 text-xs font-extrabold text-slate-950" },
+                React.createElement(HelpCircle, { className: "h-4 w-4 text-amber-600" }),
+                t(language, "faqHeading")
+              ),
+              React.createElement(ChevronDown, {
+                className:
+                  "h-4 w-4 text-amber-700 transition-transform " +
+                  (coverFaqOpen ? "rotate-180" : ""),
+              })
+            ),
+            coverFaqOpen
+              ? React.createElement(
+                  "div",
+                  { className: "border-t border-amber-100 p-3.5" },
+                  React.createElement(FaqSection, { language, compact: true })
+                )
+              : null
+          ),
+
+          // Centered Executive Sign-In Card (Clean max-w-md)
+          React.createElement(
+            "div",
+            { className: "mx-auto max-w-md pb-8 pt-2" },
+            React.createElement(
+              "div",
+              { className: "space-y-3.5 rounded-2xl border border-amber-200/90 bg-white p-6 shadow-md" },
+              React.createElement(
+                "div",
+                null,
+                React.createElement(
+                  "label",
+                  { className: "mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-600" },
+                  React.createElement(Phone, { className: "h-3.5 w-3.5 text-amber-600" }),
+                  t(language, "enterPhoneLabel")
+                ),
+                React.createElement(
+                  "div",
+                  { className: "flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/30 px-3 py-2 focus-within:border-amber-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-amber-200/70" },
+                  React.createElement(
+                    "span",
+                    { className: "inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 font-mono text-xs font-extrabold text-amber-950" },
+                    "🇮🇳 +91"
+                  ),
+                  React.createElement("input", {
+                    type: "tel",
+                    value: userPhone,
+                    onChange: (ev: React.ChangeEvent<HTMLInputElement>) =>
+                      handlePhoneChange(ev.target.value),
+                    placeholder: "98765 43210",
+                    className:
+                      "w-full min-w-0 bg-transparent font-mono text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none",
+                  })
+                )
+              ),
+              googleClientId
+                ? React.createElement(
+                    "div",
+                    {
+                      className:
+                        "relative flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-amber-400 px-5 py-3.5 font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-500",
+                    },
+                    React.createElement(
+                      "div",
+                      {
+                        className:
+                          "pointer-events-none relative z-10 flex items-center justify-center gap-2.5 text-sm font-extrabold text-slate-950",
+                      },
+                      React.createElement(
+                        "span",
+                        {
+                          className:
+                            "flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-2xs",
+                        },
+                        googleSvg
+                      ),
+                      React.createElement("span", null, t(language, "continueGoogle")),
+                      React.createElement(ArrowRight, { className: "h-4 w-4 text-slate-950" })
+                    ),
+                    React.createElement("div", {
+                      ref: googleBtnRef,
+                      className:
+                        "pointer-events-auto absolute inset-0 z-20 flex scale-125 items-center justify-center opacity-[0.01]",
+                    })
+                  )
+                : React.createElement(
+                    "div",
+                    { className: "space-y-2 rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 text-center" },
+                    React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      disabled: true,
+                      className: "flex w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white/80 px-4 py-3 text-sm font-bold text-slate-400",
+                    },
+                    React.createElement(
+                      "span",
+                      { className: "flex h-6 w-6 items-center justify-center rounded-full bg-white opacity-60" },
+                      googleSvg
+                    ),
+                    t(language, "continueGoogle"),
+                    React.createElement(ArrowRight, { className: "h-4 w-4" })
+                  ),
+                  React.createElement(
+                    "p",
+                    { className: "text-[11px] leading-snug text-amber-950" },
+                    "Add ",
+                    React.createElement(
+                      "code",
+                      { className: "rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-900 border border-amber-200" },
+                      "NEXT_PUBLIC_GOOGLE_CLIENT_ID"
+                    ),
+                    " to ",
+                    React.createElement("code", { className: "font-mono font-bold" }, ".env"),
+                    " & restart."
+                  )
+                ),
+            user
+              ? React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setShowCover(false),
+                    className:
+                      "flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-amber-400 bg-white px-5 py-3 text-sm font-extrabold text-slate-950 shadow-xs transition hover:bg-amber-50",
+                  },
+                  t(language, "resumeCaseBtn"),
+                  React.createElement(ArrowRight, { className: "h-4 w-4 text-amber-600" })
+                )
+              : null,
+            authError
+              ? React.createElement(
+                  "p",
+                  { className: "text-center text-[11px] font-semibold text-rose-600" },
+                  authError
+                )
+              : null,
+            React.createElement(
+              "p",
+              { className: "text-center text-[10px] font-medium text-slate-500" },
+              t(language, "coverFooter")
+            )
+            )
+          )
+        )
+      )
+    );
+  }
+  // === NATIVE MOBILE APP WORKSTATION ===
+  const disputeActive = Boolean(extraction && extraction.disputeRaised);
+  const navTabs = [
+    {
+      num: 1 as const,
+      label: t(language, "navInvoice"),
+      unlocked: true,
+      completed: Boolean(extraction),
+      icon: FileSearch,
+    },
+    {
+      num: 2 as const,
+      label: t(language, "navCallAi"),
+      unlocked: disputeActive,
+      completed: Boolean(nodalEmail || terms.ticketId),
+      icon: PhoneCall,
+    },
+    {
+      num: 3 as const,
+      label: t(language, "navAudit"),
+      unlocked: disputeActive,
+      completed: Boolean(reconciliation),
+      icon: SearchCheck,
+    },
+    {
+      num: 4 as const,
+      label: t(language, "navLegalPdf"),
+      unlocked: Boolean(disputeActive && reconciliation),
+      completed: Boolean(legalSuite),
+      icon: Gavel,
+    },
+  ];
+
+  const recoveryMilestones = [
+    { label: t(language, "milestone1"), done: Boolean(extraction) },
+    { label: t(language, "milestone2"), done: disputeActive },
+    { label: t(language, "milestone3"), done: Boolean(terms.ticketId || nodalEmail || transcript.length > 0) },
+    { label: t(language, "milestone4"), done: Boolean(reconciliation) },
+    { label: t(language, "milestone5"), done: Boolean(reconciliation?.refund_found || legalSuite) },
+  ];
+  return React.createElement(
+    "div",
+    { className: "vv-mobile-frame bg-slate-50" },
+    React.createElement(
+      "header",
+      { className: "shrink-0 border-b border-slate-200 bg-white px-5 py-4 sm:px-7 sm:py-5" },
+      React.createElement(
+        "div",
+        { className: "flex flex-wrap items-center justify-between gap-3" },
+        React.createElement(
+          "div",
+          {
+            role: "button",
+            tabIndex: 0,
+            onClick: () => setShowCover(true),
+            onKeyDown: (ev: React.KeyboardEvent) => {
+              if (ev.key === "Enter" || ev.key === " ") setShowCover(true);
+            },
+            title: t(language, "returnLandingTitle"),
+            className: "flex cursor-pointer items-center gap-3 transition hover:opacity-85",
+          },
+          React.createElement(
+            "div",
+            { className: "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 shadow-sm" },
+            React.createElement(Scale, { className: "h-6 w-6 stroke-[2.4]" })
+          ),
+          React.createElement(
+            "div",
+            null,
+            React.createElement("div", { className: "text-xl sm:text-2xl font-black leading-none tracking-tight text-slate-950" }, "VakeelVoice"),
+            React.createElement(
+              "div",
+              { className: "mt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-800" },
+              `${t(language, "stageLabel")} ${activeStage} ${t(language, "ofFour")}`
+            )
+          )
+        ),
+        React.createElement(
+          "div",
+          { className: "flex flex-wrap items-center gap-1.5" },
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: () => setShowCover(true),
+              title: t(language, "returnLandingTitle"),
+              className: "inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50 hover:text-slate-950",
+            },
+            React.createElement(Home, { className: "h-3.5 w-3.5 text-amber-700" }),
+            t(language, "homeBtn")
+          ),
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: () => setShowFaqModal(true),
+              title: t(language, "faqHeading"),
+              className: "inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100",
+            },
+            React.createElement(HelpCircle, { className: "h-3.5 w-3.5 text-amber-700" }),
+            t(language, "faqBtnLabel")
+          ),
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: resetCase,
+              className: "vv-btn-primary inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs",
+            },
+            React.createElement(Plus, { className: "h-3.5 w-3.5" }),
+            t(language, "newBtn")
+          ),
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: handleSignOut,
+              title: `${user.name} (${user.email}) — ${t(language, "signOutBtn")}`,
+              className: "inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800",
+            },
+            user.picture
+              ? React.createElement("img", {
+                  src: user.picture,
+                  alt: user.name,
+                  referrerPolicy: "no-referrer",
+                  className: "h-5 w-5 rounded-full object-cover ring-1 ring-amber-300",
+                })
+              : React.createElement(
+                  "span",
+                  { className: "flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-extrabold text-slate-950" },
+                  user.initials
+                ),
+            React.createElement(
+              "span",
+              { className: isMobile ? "hidden" : "hidden max-w-[80px] truncate text-[11px] font-bold text-slate-800 sm:inline" },
+              user.name.split(" ")[0]
+            ),
+            React.createElement(LogOut, { className: "h-3.5 w-3.5 text-slate-500" }),
+            React.createElement("span", { className: "text-[11px] font-bold" }, t(language, "signOutBtn"))
+          )
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "mt-3 flex flex-wrap items-center justify-between gap-2.5" },
+        React.createElement(
+          "div",
+          { className: "flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1.5" },
+          React.createElement(Globe, { className: "ml-1.5 mr-0.5 h-4 w-4 text-slate-500" }),
+          LANG_OPTIONS.map((opt) =>
+            React.createElement(
+              "button",
+              {
+                key: opt.code,
+                type: "button",
+                onClick: () => handleLanguageChange(opt.code),
+                className:
+                  language === opt.code
+                    ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-950 shadow-2xs"
+                    : "rounded-xl px-3 py-1.5 text-xs sm:text-sm font-extrabold leading-none text-slate-600 hover:text-slate-900",
+              },
+              opt.native
+            )
+          )
+        ),
+        React.createElement(
+          "div",
+          { className: "flex flex-wrap items-center gap-2" },
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: toggleSeniorMode,
+              className: seniorMode
+                ? "inline-flex items-center gap-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-emerald-950 shadow-xs transition"
+                : "inline-flex items-center gap-2 rounded-xl border-2 border-amber-400 bg-amber-50/70 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-amber-950 shadow-2xs transition hover:bg-amber-100",
+            },
+            React.createElement("span", {
+              className: seniorMode
+                ? "h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200"
+                : "h-2.5 w-2.5 rounded-full bg-slate-300",
+            }),
+            React.createElement(HeartHandshake, {
+              className: seniorMode ? "h-4 w-4 text-emerald-700" : "h-4 w-4 text-amber-700",
+            }),
+            t(language, "seniorModeToggle"),
+            React.createElement(
+              "span",
+              {
+                className: seniorMode
+                  ? "rounded-md bg-emerald-600 px-1.5 py-0.5 font-mono text-[10px] font-black text-white"
+                  : "rounded-md bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-black text-slate-700",
+              },
+              seniorMode ? "ON" : "OFF"
             )
           ),
           React.createElement(
             "span",
-            { className: "inline-flex items-center gap-1 rounded-full bg-slate-950 px-2.5 py-1 text-[10px] font-bold text-amber-300 shadow-xs" },
-            React.createElement(ShieldCheck, { className: "h-3 w-3" }),
-            "RB-IOS 2021"
+            { className: "rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900" },
+            t(language, "rbiPill")
           )
-        ),
-
-        // Interactive Settlement Showcase Card
-        React.createElement(
+        )
+      )
+    ),
+    seniorMode
+      ? React.createElement(
           "div",
-          { className: "relative mt-3.5 rounded-2xl border border-white/80 bg-white/95 p-3.5 shadow-lg" },
+          { className: "shrink-0 border-b border-emerald-200 bg-emerald-50/75 px-4 py-2.5" },
           React.createElement(
             "div",
-            { className: "flex items-center justify-between" },
+            {
+              className: isMobile
+                ? "flex flex-col gap-2"
+                : "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
+            },
             React.createElement(
               "div",
-              null,
-              React.createElement("div", { className: "text-[10px] font-bold uppercase tracking-wider text-slate-400" }, "REFUND + PENALTY ENFORCED"),
+              { className: "flex items-center gap-1.5" },
+              React.createElement(HeartHandshake, { className: "h-4 w-4 shrink-0 text-emerald-700" }),
               React.createElement(
-                "div",
-                { className: "mt-0.5 flex items-baseline gap-2" },
-                React.createElement("span", { className: "text-2xl font-black tracking-tight text-slate-950" }, "₹16,150"),
-                React.createElement(
-                  "span",
-                  { className: "inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800" },
-                  React.createElement(TrendingUp, { className: "h-3 w-3" }),
-                  "+₹1,300 RBI Penalty"
-                )
+                "span",
+                { className: "text-[11px] font-extrabold text-emerald-950" },
+                t(language, "guardianLabel")
               )
             ),
             React.createElement(
               "div",
-              { className: "flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700" },
-              React.createElement(BadgeCheck, { className: "h-5 w-5" })
+              { className: isMobile ? "flex flex-col gap-2 w-full" : "flex flex-1 flex-wrap items-center gap-2 sm:justify-end" },
+              React.createElement(
+                "div",
+                { className: "relative w-full sm:max-w-xs" },
+                React.createElement("input", {
+                  type: "email",
+                  name: "vakeel_guardian_contact",
+                  autoComplete: "off",
+                  value: guardianEmail,
+                  onChange: (ev: React.ChangeEvent<HTMLInputElement>) =>
+                    handleGuardianEmailChange(ev.target.value),
+                  placeholder: t(language, "guardianEmailPlaceholder"),
+                  className:
+                    "w-full rounded-lg border border-emerald-300 bg-white px-3 py-1.5 pr-8 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none",
+                }),
+                guardianEmail
+                  ? React.createElement(
+                      "button",
+                      {
+                        type: "button",
+                        "aria-label": "Clear guardian email",
+                        onClick: () => handleGuardianEmailChange(""),
+                        className:
+                          "absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-800",
+                      },
+                      React.createElement(X, { className: "h-3.5 w-3.5" })
+                    )
+                  : null
+              ),
+              React.createElement(
+                "div",
+                { className: "flex flex-wrap items-center gap-1.5" },
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    disabled: !guardianEmail.trim().includes("@"),
+                    onClick: handleEmailGuardianNow,
+                    className:
+                      "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45",
+                  },
+                  React.createElement(Mail, { className: "h-3.5 w-3.5" }),
+                  t(language, "emailGuardianBtn")
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: handleWhatsAppGuardianAlert,
+                    className:
+                      "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 shadow-2xs transition hover:bg-emerald-100",
+                  },
+                  React.createElement(MessageCircle, { className: "h-3.5 w-3.5 text-emerald-700" }),
+                  t(language, "whatsappAlertBtn")
+                )
+              )
             )
-          ),
-
-          // Live Voice Call Waveform Bar
+          )
+        )
+      : null,
+    disputeActive
+      ? React.createElement(
+          "div",
+          { className: "shrink-0 border-b border-amber-200/80 bg-gradient-to-r from-amber-50/90 via-white to-emerald-50/70 px-4 py-2" },
           React.createElement(
             "div",
-            { className: "mt-2.5 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2" },
-            React.createElement(
-              "div",
-              { className: "flex items-center gap-2" },
+            { className: "flex flex-wrap items-center gap-1.5" },
+            recoveryMilestones.map((m) =>
               React.createElement(
                 "span",
-{ className: "flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-slate-950" },
-React.createElement(PhoneCall, { className: "h-3.5 w-3.5" })
-),
-React.createElement(
-"div",
-null,
-React.createElement("div", { className: "text-[11px] font-extrabold text-slate-900" }, "AI Voice Advocate Active"),
-React.createElement("div", { className: "font-mono text-[9px] font-semibold text-amber-800" }, "Ticket #GRV-4920-902 • SLA Locked")
-)
-),
-React.createElement(
-"div",
-{ className: "flex items-center gap-0.5" },
-waveHeights.map((h, idx) =>
-React.createElement("span", {
-key: idx,
-className: "w-1 rounded-full bg-amber-500 " + h,
-})
-)
-)
-)
-)
-),
-// Full-Height Balanced Body Stack (Fills Entire Viewport Naturally)
-React.createElement(
-"main",
-{ className: "flex-1 px-4 py-4 flex flex-col justify-between gap-3" },
-// 1. Headline & Subtitle
-React.createElement(
-"div",
-{ className: "space-y-1" },
-React.createElement(
-"h1",
-{ className: "text-xl font-extrabold leading-snug tracking-tight text-slate-950" },
-"Turn Stuck Refunds Into ",
-React.createElement("span", { className: "text-amber-600" }, "RBI-Enforced Payouts"),
-"."
-),
-React.createElement(
-"p",
-{ className: "text-xs leading-relaxed text-slate-600" },
-"Upload any invoice, let VakeelVoice negotiate live on support calls citing RBI rules, audit your bank statement, and download Ombudsman PDFs."
-)
-),
-// 2. Supported Dispute Rails Strip
-React.createElement(
-"div",
-{ className: "grid grid-cols-4 gap-1.5" },
-rails.map((r) => {
-const Icon = r.icon;
-return React.createElement(
-"div",
-{
-key: r.label,
-className: "flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/80 py-2 px-1 text-center",
-},
-React.createElement(Icon, { className: "h-3.5 w-3.5 text-amber-600" }),
-React.createElement("span", { className: "mt-1 text-[10px] font-bold text-slate-800" }, r.label)
-);
-})
-),
-// 3. 3-Step Statutory Recovery Timeline
-React.createElement(
-"div",
-{ className: "space-y-2" },
-timeline.map((item) => {
-const Icon = item.icon;
-return React.createElement(
-"div",
-{
-key: item.step,
-className: "flex items-center gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/40 p-2.5",
-},
-React.createElement(
-"div",
-{ className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-2xs" },
-React.createElement(Icon, { className: "h-4 w-4" })
-),
-React.createElement(
-"div",
-{ className: "min-w-0 flex-1" },
-React.createElement("div", { className: "text-xs font-bold text-slate-950" }, item.title),
-React.createElement("div", { className: "text-[11px] leading-snug text-slate-600" }, item.desc)
-),
-React.createElement(
-"span",
-{ className: "shrink-0 rounded-md bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800 border border-amber-200" },
-item.step
-)
-);
-})
-),
-// 4. Statutory Precedent Callout Box
-React.createElement(
-"div",
-{ className: "rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-yellow-50/70 p-3" },
-React.createElement(
-"div",
-{ className: "flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-amber-900" },
-React.createElement("span", null, "STATUTORY AUTHORITY"),
-React.createElement("span", { className: "font-mono" }, "RBI/2019-20/67")
-),
-React.createElement(
-"p",
-{ className: "mt-1 text-[11px] leading-snug text-slate-700" },
-"Failed UPI & card refunds exceeding T+5 days mandatorily trigger ",
-React.createElement("strong", { className: "text-slate-950" }, "₹100/day auto-compensation"),
-" payable directly to your bank account."
-)
-),
-// 5. Primary Sign In With Google CTA
-React.createElement(
-"div",
-{ className: "space-y-1.5 pt-0.5" },
-React.createElement(
-"button",
-{
-type: "button",
-onClick: handleGoogleSignIn,
-disabled: isSigningIn,
-className: "vv-btn-primary flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm",
-},
-React.createElement(
-"span",
-{ className: "flex h-6 w-6 items-center justify-center rounded-lg bg-white shadow-2xs" },
-googleSvg
-),
-isSigningIn ? "Signing in..." : "Continue with Google",
-React.createElement(ArrowRight, { className: "h-4 w-4" })
-),
-React.createElement(
-"p",
-{ className: "text-center text-[10px] font-medium text-slate-500" },
-"Consumer Protection (E-Commerce) Rules 2020 • RB-IOS 2021"
-)
-)
-)
-);
-}
-// === NATIVE MOBILE APP WORKSTATION ===
-const navTabs = [
-{
-num: 1 as const,
-label: "Invoice",
-unlocked: true,
-completed: Boolean(extraction),
-icon: FileSearch,
-},
-{
-num: 2 as const,
-label: "Call AI",
-unlocked: Boolean(extraction),
-completed: Boolean(nodalEmail || terms.ticketId),
-icon: PhoneCall,
-},
-{
-num: 3 as const,
-label: "Audit",
-unlocked: Boolean(extraction),
-completed: Boolean(reconciliation),
-icon: SearchCheck,
-},
-{
-num: 4 as const,
-label: "Legal PDF",
-unlocked: Boolean(extraction && reconciliation),
-completed: Boolean(legalSuite),
-icon: Gavel,
-},
-];
-return React.createElement(
-"div",
-{ className: "vv-mobile-frame bg-slate-50" },
-React.createElement(
-"header",
-{ className: "shrink-0 border-b border-slate-200 bg-white px-4 py-3" },
-React.createElement(
-"div",
-{ className: "flex items-center justify-between gap-2" },
-React.createElement(
-"div",
-{ className: "flex items-center gap-2" },
-React.createElement(
-"div",
-{ className: "flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-2xs" },
-React.createElement(Scale, { className: "h-5 w-5" })
-),
-React.createElement(
-"div",
-null,
-React.createElement("div", { className: "text-sm font-extrabold leading-none text-slate-950" }, "VakeelVoice"),
-React.createElement("div", { className: "mt-0.5 font-mono text-[9px] font-bold uppercase text-amber-800" }, "STAGE " + activeStage + " OF 4")
-)
-),
-React.createElement(
-"div",
-{ className: "flex items-center gap-1.5" },
-React.createElement(
-"button",
-{
-type: "button",
-onClick: resetCase,
-className: "vv-btn-primary inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs",
-},
-React.createElement(Plus, { className: "h-3.5 w-3.5" }),
-"New"
-),
-React.createElement(
-"button",
-{
-type: "button",
-onClick: () => setUser(null),
-title: "Sign out",
-className: "inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 hover:bg-amber-50",
-},
-React.createElement(
-"span",
-{ className: "flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-extrabold text-slate-950" },
-user.initials
-),
-React.createElement(LogOut, { className: "h-3.5 w-3.5 text-slate-400" })
-)
-)
-),
-React.createElement(
-"div",
-{ className: "mt-2.5 flex items-center justify-between gap-2" },
-React.createElement(
-"div",
-{ className: "flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5" },
-React.createElement(Globe, { className: "ml-1.5 h-3 w-3 text-slate-400" }),
-LANG_OPTIONS.map((opt) =>
-React.createElement(
-"button",
-{
-key: opt.code,
-type: "button",
-onClick: () => setLanguage(opt.code),
-className:
-language === opt.code
-? "rounded-lg bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-slate-950 shadow-2xs"
-: "rounded-lg px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-slate-900",
-},
-opt.native
-)
-)
-),
-React.createElement(
-"span",
-{ className: "rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900" },
-"RBI TAT • RB-IOS 2021"
-)
-)
-),
-React.createElement(
-"main",
-{ className: "flex-1 overflow-y-auto p-3.5 space-y-4" },
-activeStage === 1
-? React.createElement(Stage1Invoice, {
-extraction,
-onExtracted: (data, log) => {
-setExtraction(data);
-appendLog(log);
-},
-onUpdateExtraction: setExtraction,
-onErrorLog: appendLog,
-onProceedStage2: () => setActiveStage(2),
-setGlobalBusy: setIsBusy,
-})
-: null,
-activeStage === 2 && extraction
-? React.createElement(Stage2Negotiator, {
-extraction,
-language,
-transcript,
-setTranscript,
-terms,
-setTerms,
-nodalEmail,
-onNodalEmailDrafted: (email, log) => {
-setNodalEmail(email);
-appendLog(log);
-},
-onLog: appendLog,
-onProceedStage3: () => setActiveStage(3),
-setGlobalBusy: setIsBusy,
-})
-: null,
-activeStage === 3 && extraction
-? React.createElement(Stage3Reconciliation, {
-extraction,
-terms,
-reconciliation,
-onReconciled: (data, log) => {
-setReconciliation(data);
-appendLog(log);
-},
-onErrorLog: appendLog,
-onProceedStage4: () => setActiveStage(4),
-setGlobalBusy: setIsBusy,
-})
-: null,
-activeStage === 4 && extraction && reconciliation
-? React.createElement(Stage4LegalDocs, {
-extraction,
-terms,
-transcript,
-nodalEmail,
-reconciliation,
-legalSuite,
-onGenerated: (suite, log) => {
-setLegalSuite(suite);
-appendLog(log);
-},
-onErrorLog: appendLog,
-setGlobalBusy: setIsBusy,
-})
-: null
-),
+                {
+                  key: m.label,
+                  className: m.done
+                    ? "inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800"
+                    : "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-400",
+                },
+                m.done ? React.createElement(Check, { className: "h-3 w-3 text-emerald-600" }) : null,
+                m.label
+              )
+            )
+          )
+        )
+      : null,
+    React.createElement(
+      "main",
+      {
+        className: seniorMode
+          ? "flex-1 overflow-y-auto p-3.5 space-y-4 text-[15px] sm:text-base leading-relaxed"
+          : "flex-1 overflow-y-auto p-3.5 space-y-4",
+      },
+      activeStage === 1
+        ? React.createElement(Stage1Invoice, {
+            extraction,
+            language,
+            screenMode,
+            onExtracted: (data, log) => {
+              setExtraction(data);
+              appendLog(log);
+            },
+            onUpdateExtraction: setExtraction,
+            onErrorLog: appendLog,
+            onProceedStage2: (shouldAutoStart?: boolean) => {
+              if (shouldAutoStart) {
+                setTranscript([]);
+                setTerms(INITIAL_TERMS);
+                setNodalEmail(null);
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  try {
+                    window.speechSynthesis.cancel();
+                    const unlock = new SpeechSynthesisUtterance("");
+                    unlock.volume = 0;
+                    window.speechSynthesis.speak(unlock);
+                  } catch {}
+                }
+                setAutoStartCall(true);
+              } else {
+                setAutoStartCall(false);
+              }
+              setActiveStage(2);
+            },
+            setGlobalBusy: setIsBusy,
+          })
+        : null,
+      activeStage === 2 && extraction
+        ? React.createElement(Stage2Negotiator, {
+            extraction,
+            language,
+            userPhone,
+            seniorMode,
+            guardianEmail,
+            autoStartCall,
+            onAutoStartConsumed: () => setAutoStartCall(false),
+            transcript,
+            setTranscript,
+            terms,
+            setTerms,
+            nodalEmail,
+            onNodalEmailDrafted: (email, log) => {
+              setNodalEmail(email);
+              appendLog(log);
+            },
+            onLog: appendLog,
+            onProceedStage3: () => setActiveStage(3),
+            setGlobalBusy: setIsBusy,
+          })
+        : null,
+      activeStage === 3 && extraction
+        ? React.createElement(Stage3Reconciliation, {
+            extraction,
+            terms,
+            language,
+            screenMode,
+            reconciliation,
+            onReconciled: (data, log) => {
+              setReconciliation(data);
+              appendLog(log);
+            },
+            onErrorLog: appendLog,
+            onProceedStage4: () => setActiveStage(4),
+            setGlobalBusy: setIsBusy,
+          })
+        : null,
+      activeStage === 4 && extraction && reconciliation
+        ? React.createElement(Stage4LegalDocs, {
+            extraction,
+            terms,
+            language,
+            user: { name: user.name, email: user.email },
+            userPhone,
+            seniorMode,
+            guardianEmail,
+            transcript,
+            nodalEmail,
+            reconciliation,
+            legalSuite,
+            onGenerated: (suite, log) => {
+              setLegalSuite(suite);
+              appendLog(log);
+            },
+            onErrorLog: appendLog,
+            setGlobalBusy: setIsBusy,
+          })
+        : null
+    ),
 React.createElement(
 "nav",
 { className: "shrink-0 border-t border-slate-200 bg-white px-2 py-2" },
@@ -651,8 +1925,55 @@ React.createElement("span", { className: "mt-0.5 text-[10px] font-bold" }, tab.l
 );
 })
 )
-)
+),
+    showFaqModal
+      ? React.createElement(
+          "div",
+          {
+            className: "fixed inset-0 z-[10000] flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4 backdrop-blur-[2px]",
+            onClick: () => setShowFaqModal(false),
+          },
+          React.createElement(
+            "div",
+            {
+              className: "flex max-h-[86vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-amber-200 bg-white shadow-2xl sm:rounded-3xl",
+              onClick: (e: React.MouseEvent) => e.stopPropagation(),
+            },
+            React.createElement(
+              "div",
+              { className: "flex items-center justify-between border-b border-amber-100 bg-gradient-to-r from-amber-50/90 to-white px-4 py-3" },
+              React.createElement(
+                "div",
+                { className: "flex items-center gap-2" },
+                React.createElement(
+                  "span",
+                  { className: "flex h-7 w-7 items-center justify-center rounded-xl bg-amber-400 text-slate-950 shadow-2xs" },
+                  React.createElement(HelpCircle, { className: "h-4 w-4" })
+                ),
+                React.createElement(
+                  "span",
+                  { className: "text-sm font-extrabold text-slate-950" },
+                  t(language, "faqHeading")
+                )
+              ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setShowFaqModal(false),
+                  className: "inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 transition hover:bg-amber-50 hover:text-slate-950",
+                },
+                React.createElement(X, { className: "h-3.5 w-3.5" }),
+                t(language, "faqClose")
+              )
+            ),
+            React.createElement(
+              "div",
+              { className: "flex-1 overflow-y-auto p-3.5" },
+              React.createElement(FaqSection, { language })
+            )
+          )
+        )
+      : null
 );
 }
-
-

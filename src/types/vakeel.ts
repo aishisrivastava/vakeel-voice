@@ -35,8 +35,13 @@ export interface InvoiceExtraction {
   customerEmail: string;
   bankName: string;
   disputeSummary: string;
+  disputeRaised?: boolean;
+  userProblemStatement?: string;
   applicableGuidelines: ApplicableGuideline[];
   reasoningTrace: string;
+  nodalOfficerEmail?: string;
+  customerSupportContact?: string;
+  groundingSources?: Array<{ title: string; uri: string }>;
 }
 
 export interface TranscriptMessage {

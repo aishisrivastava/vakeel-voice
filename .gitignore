@@ -2,6 +2,9 @@ node_modules/
 .next/
 out/
 .env
+.env.local
 .env*.local
+.env.production
+.env.yaml
 *.log
 .DS_Store

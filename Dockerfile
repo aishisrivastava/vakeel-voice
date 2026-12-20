@@ -8,16 +8,15 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-# 2. Build Next.js standalone bundle
+# 2. Build Next.js standalone bundle (reads .env / .env.local for NEXT_PUBLIC_* client vars)
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NEXT_OUTPUT_STANDALONE=true
-RUN npm run build
+RUN npm run build && rm -f /app/.next/standalone/.env*
 
-# 3. Production Cloud Run image
+# 3. Production Cloud Run image (runtime secrets injected via --env-vars-file=.env.yaml)
 FROM base AS runner
 WORKDIR /app
 

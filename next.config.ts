@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  ...(process.env.NEXT_OUTPUT_STANDALONE === "true"
-    ? { output: "standalone" }
-    : {}),
+  output: "standalone",
   experimental: {
     serverActions: {
       bodySizeLimit: "15mb",
