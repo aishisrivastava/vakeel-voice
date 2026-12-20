@@ -847,7 +847,7 @@ export function Stage2Negotiator({
       return await fetch(url, { ...init, signal: ctrl.signal });
     } catch (err) {
       if (timedOut) {
-        throw new Error("Live call request timed out (12s). Please tap Retry.");
+        throw new Error("Live call request timed out (45s). Please tap Retry.");
       }
       throw err;
     } finally {
